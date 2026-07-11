@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>場外聊天室漫畫連載中</title>
+    <title>場外聊天室漫畫</title>
     <style>
         /* 明亮色主題 */
         :root {
@@ -36,6 +36,11 @@
             margin: 0;
             font-size: 1.5rem;
             color: var(--primary);
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        header h1:hover {
+            color: #357abd;
         }
         .header-actions {
             display: flex;
@@ -80,7 +85,7 @@
         
         /* 容器加大以適應網格 */
         .container {
-            max-width: 1200px; /* 加寬讓大圖排版更好看 */
+            max-width: 1200px;
             margin: 20px auto;
             padding: 0 20px;
         }
@@ -89,16 +94,16 @@
         .view { display: none; }
         .view.active { display: block; }
 
-        /* 分類標題 */
-        .section-title {
-            border-left: 5px solid var(--primary);
-            padding-left: 10px;
-            margin: 30px 0 15px 0;
-            color: var(--text);
-            font-size: 1.3rem;
+        /* 🌟 分類排序控制 */
+        .sort-controls {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+            padding-bottom: 15px;
+            border-bottom: 2px solid var(--border);
         }
 
-        /* 🌟 漫畫網格：手機版維持原樣，電腦版變大 */
+        /* 🌟 漫畫網格 */
         .comic-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -106,7 +111,7 @@
             margin-bottom: 40px;
         }
 
-        /* 🌟 漫畫卡片與封面圖：加入電腦版放大 RWD 邏輯 */
+        /* 🌟 漫畫卡片與封面圖 */
         .comic-card {
             background: var(--card-bg);
             border-radius: 8px;
@@ -124,21 +129,21 @@
         }
         .comic-cover {
             width: 100%;
-            height: 220px; /* 手機版預設高度 */
+            height: 220px; 
             object-fit: cover;
             border-bottom: 1px solid var(--border);
             display: block;
             background-color: #f0f0f0;
         }
 
-        /* 🌟 電腦版媒體查詢 (螢幕寬度大於 768px 時圖片放大) */
+        /* 🌟 電腦版媒體查詢 */
         @media (min-width: 768px) {
             .comic-grid {
-                grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); /* 欄位變寬 */
+                grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
                 gap: 25px;
             }
             .comic-cover {
-                height: 300px; /* 封面高度加高，大圖更清晰 */
+                height: 300px;
             }
         }
 
@@ -300,7 +305,7 @@
             color: var(--text);
         }
         .comment-user.guest {
-            color: #e67e22; /* 遊客用橘色標記識別 */
+            color: #e67e22; 
         }
         .comment-text {
             font-size: 0.95rem;
@@ -318,7 +323,7 @@
 <body>
 
     <header>
-        <h1>場外聊天室漫畫連載中</h1>
+        <h1 onclick="switchView('list-view')" title="回首頁">場外聊天室漫畫</h1>
         <div class="header-actions">
             <span id="user-info" class="user-info">未登入</span>
             <button id="btn-login" onclick="login()">Google 登入</button>
@@ -333,11 +338,14 @@
             <div id="loading" class="loading">載入漫畫中...</div>
             
             <div id="content-area" style="display: none;">
-                <h2 class="section-title">🔥 熱門作品 (人氣 TOP 10)</h2>
-                <div id="popular-comic-list" class="comic-grid"></div>
-
-                <h2 class="section-title">✨ 最新連載</h2>
-                <div id="latest-comic-list" class="comic-grid"></div>
+                <!-- 排序切換按鈕 -->
+                <div class="sort-controls">
+                    <button id="btn-sort-latest" onclick="setSort('latest')">最新</button>
+                    <button id="btn-sort-popular" class="secondary" onclick="setSort('popular')">熱門</button>
+                </div>
+                
+                <!-- 單一漫畫列表展示區 -->
+                <div id="main-comic-list" class="comic-grid"></div>
             </div>
         </div>
 
@@ -436,7 +444,9 @@
 
         let currentUser = null;
         let comicDataCache = {};
-        let currentComicId = null; // 紀錄目前正在觀看的漫畫 ID
+        let allComicsArray = []; // 儲存所有漫畫資料以便排序
+        let currentSort = 'latest'; // 預設排序模式
+        let currentComicId = null; 
 
         // --- 登入與權限管理 ---
         window.login = () => signInWithPopup(auth, provider).catch(err => alert("登入失敗: " + err.message));
@@ -453,7 +463,6 @@
                 document.getElementById('btn-logout').style.display = 'inline-block';
                 document.getElementById('btn-upload-nav').style.display = 'inline-block';
                 
-                // 登入後切換留言介面
                 guestGroup.style.display = 'none';
                 loggedTip.innerText = `✍️ 目前身分：${user.displayName} (Google 登入)`;
                 loggedTip.style.display = 'block';
@@ -463,7 +472,6 @@
                 document.getElementById('btn-logout').style.display = 'none';
                 document.getElementById('btn-upload-nav').style.display = 'none';
                 
-                // 登出後回復遊客介面
                 guestGroup.style.display = 'block';
                 loggedTip.style.display = 'none';
             }
@@ -518,15 +526,20 @@
             }
         };
 
-        // --- 載入漫畫列表 ---
+        // --- 設定排序模式並重繪畫面 ---
+        window.setSort = (type) => {
+            currentSort = type;
+            // 更新按鈕外觀
+            document.getElementById('btn-sort-latest').className = type === 'latest' ? '' : 'secondary';
+            document.getElementById('btn-sort-popular').className = type === 'popular' ? '' : 'secondary';
+            renderComics(); // 依照目前排序重繪漫畫列表
+        };
+
+        // --- 載入與整理漫畫資料 ---
         async function loadComics() {
-            const latestDiv = document.getElementById('latest-comic-list');
-            const popularDiv = document.getElementById('popular-comic-list');
             const loading = document.getElementById('loading');
             const contentArea = document.getElementById('content-area');
             
-            latestDiv.innerHTML = '';
-            popularDiv.innerHTML = '';
             contentArea.style.display = 'none';
             loading.style.display = 'block';
 
@@ -536,64 +549,74 @@
                     const dataObj = snapshot.val();
                     comicDataCache = dataObj;
                     
-                    const comicsArray = Object.keys(dataObj).map(key => ({
+                    // 寫入全域變數中保存
+                    allComicsArray = Object.keys(dataObj).map(key => ({
                         id: key,
                         views: 0,
                         ...dataObj[key]
                     }));
 
-                    const latestComics = [...comicsArray].sort((a, b) => b.createdAt - a.createdAt);
-                    const popularComics = [...comicsArray].sort((a, b) => b.views - a.views).slice(0, 10);
-
-                    const renderCards = (comics, container) => {
-                        comics.forEach((data) => {
-                            const isOwner = currentUser && data.authorId === currentUser.uid;
-                            const firstImg = (data.images && data.images.length > 0) ? data.images[0] : '';
-                            
-                            const card = document.createElement('div');
-                            card.className = 'comic-card';
-                            card.onclick = () => openViewer(data);
-
-                            let coverHtml = firstImg ? `<img src="${firstImg}" class="comic-cover" onerror="this.style.display='none'">` : '<div class="comic-cover" style="display:flex;align-items:center;justify-content:center;color:#aaa;">無封面</div>';
-                            
-                            let actionsHtml = isOwner ? `
-                                <div class="comic-actions">
-                                    <button class="secondary" onclick="editComic('${data.id}', event)">編輯</button>
-                                    <button class="danger" onclick="deleteComic('${data.id}', event)">刪除</button>
-                                </div>
-                            ` : '';
-
-                            card.innerHTML = `
-                                ${coverHtml}
-                                <div class="comic-content">
-                                    <h3>${escapeHtml(data.title)}</h3>
-                                    <div class="meta-info">
-                                        <span>👁️ ${data.views} 次觀看</span>
-                                        <span>🖼️ ${data.images ? data.images.length : 0} 頁</span>
-                                    </div>
-                                    <p>${escapeHtml(data.description)}</p>
-                                    ${actionsHtml}
-                                </div>
-                            `;
-                            container.appendChild(card);
-                        });
-                    };
-
-                    renderCards(popularComics, popularDiv);
-                    renderCards(latestComics, latestDiv);
+                    renderComics(); // 繪製列表
                     contentArea.style.display = 'block';
 
                 } else {
-                    latestDiv.innerHTML = '<p style="grid-column: 1 / -1; color:#777;">目前還沒有任何漫畫，趕快登入並上傳第一話吧！</p>';
+                    document.getElementById('main-comic-list').innerHTML = '<p style="grid-column: 1 / -1; color:#777;">目前還沒有任何漫畫，趕快登入並上傳第一話吧！</p>';
                     contentArea.style.display = 'block';
                 }
             } catch (error) {
                 console.error("載入失敗:", error);
-                latestDiv.innerHTML = `<p style="grid-column: 1 / -1; color:red;">載入失敗：${error.message}</p>`;
+                document.getElementById('main-comic-list').innerHTML = `<p style="grid-column: 1 / -1; color:red;">載入失敗：${error.message}</p>`;
                 contentArea.style.display = 'block';
             } finally {
                 loading.style.display = 'none';
             }
+        }
+
+        // --- 繪製漫畫列表 ---
+        function renderComics() {
+            const container = document.getElementById('main-comic-list');
+            container.innerHTML = '';
+            
+            // 根據 currentSort 對陣列進行排序
+            let sortedComics = [...allComicsArray];
+            if (currentSort === 'latest') {
+                sortedComics.sort((a, b) => b.createdAt - a.createdAt); // 最新在上面
+            } else if (currentSort === 'popular') {
+                sortedComics.sort((a, b) => b.views - a.views); // 觀看數最高在上面
+            }
+
+            // 生成卡片
+            sortedComics.forEach((data) => {
+                const isOwner = currentUser && data.authorId === currentUser.uid;
+                const firstImg = (data.images && data.images.length > 0) ? data.images[0] : '';
+                
+                const card = document.createElement('div');
+                card.className = 'comic-card';
+                card.onclick = () => openViewer(data);
+
+                let coverHtml = firstImg ? `<img src="${firstImg}" class="comic-cover" onerror="this.style.display='none'">` : '<div class="comic-cover" style="display:flex;align-items:center;justify-content:center;color:#aaa;">無封面</div>';
+                
+                let actionsHtml = isOwner ? `
+                    <div class="comic-actions">
+                        <button class="secondary" onclick="editComic('${data.id}', event)">編輯</button>
+                        <button class="danger" onclick="deleteComic('${data.id}', event)">刪除</button>
+                    </div>
+                ` : '';
+
+                card.innerHTML = `
+                    ${coverHtml}
+                    <div class="comic-content">
+                        <h3>${escapeHtml(data.title)}</h3>
+                        <div class="meta-info">
+                            <span>👁️ ${data.views || 0} 次觀看</span>
+                            <span>🖼️ ${data.images ? data.images.length : 0} 頁</span>
+                        </div>
+                        <p>${escapeHtml(data.description)}</p>
+                        ${actionsHtml}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
         }
 
         // --- 表單送出 (發布漫畫) ---
@@ -729,7 +752,7 @@
         let currentPageIndex = 0;
 
         window.openViewer = async (data) => {
-            currentComicId = data.id; // 紀錄當前漫畫 ID
+            currentComicId = data.id; 
             document.getElementById('viewer-title').innerText = data.title;
             document.getElementById('viewer-desc').innerText = data.description;
             currentPages = data.images || [];
@@ -744,14 +767,15 @@
 
             window.switchView('viewer-view');
             
-            // 載入該漫畫的留言
             loadComments(currentComicId);
 
-            // 觸發觀看次數 +1
             try {
                 const currentViews = (data.views || 0) + 1;
                 await update(ref(db, 'comics/' + data.id), { views: currentViews });
                 comicDataCache[data.id].views = currentViews;
+                // 同步更新 allComicsArray 中的觀看次數，以便正確排序
+                const comicIndex = allComicsArray.findIndex(c => c.id === data.id);
+                if (comicIndex !== -1) allComicsArray[comicIndex].views = currentViews;
             } catch (err) {
                 console.error('更新觀看次數失敗:', err);
             }
@@ -798,10 +822,9 @@
         }
 
         // ==========================================
-        //  🌟 留言區的核心程式邏輯 (遊客+會員共用)
+        //  🌟 留言區
         // ==========================================
         
-        // 載入該話的所有留言
         async function loadComments(comicId) {
             const commentListDiv = document.getElementById('comment-list');
             const commentCountSpan = document.getElementById('comment-count');
@@ -811,7 +834,6 @@
                 const snapshot = await get(ref(db, `comics/${comicId}/comments`));
                 if (snapshot.exists()) {
                     const commentsObj = snapshot.val();
-                    // 轉為陣列並依照時間排序 (舊到新)
                     const commentsArray = Object.keys(commentsObj).map(key => commentsObj[key])
                                                 .sort((a, b) => a.createdAt - b.createdAt);
                     
@@ -846,7 +868,6 @@
             }
         }
 
-        // 提交留言表單
         document.getElementById('comment-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!currentComicId) return;
@@ -862,11 +883,9 @@
             let userType = 'guest';
 
             if (currentUser) {
-                // 已有 Google 登入
                 authorName = currentUser.displayName;
                 userType = 'member';
             } else {
-                // 遊客身分
                 const nickInput = document.getElementById('comment-nickname').value.trim();
                 authorName = nickInput || '匿名遊客';
                 userType = 'guest';
@@ -880,11 +899,9 @@
                     createdAt: Date.now()
                 };
 
-                // 將留言寫入對應漫畫的 comments 子節點下
                 const commentRef = push(ref(db, `comics/${currentComicId}/comments`));
                 await set(commentRef, commentData);
 
-                // 清空留言框與重整
                 textInput.value = '';
                 loadComments(currentComicId);
             } catch (error) {
@@ -894,8 +911,6 @@
                 submitBtn.disabled = false;
             }
         });
-
-        // ==========================================
 
         function escapeHtml(unsafe) {
             return (unsafe || "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
