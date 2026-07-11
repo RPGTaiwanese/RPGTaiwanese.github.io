@@ -5,12 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>場外聊天室漫畫連載中</title>
     <style>
+        /* 明亮色主題 */
         :root {
             --primary: #4a90e2;
-            --bg: #1e1e24;
-            --card-bg: #2b2b36;
-            --text: #ffffff;
-            --text-muted: #a0a0b0;
+            --bg: #f4f6f9;
+            --card-bg: #ffffff;
+            --text: #2c3e50;
+            --text-muted: #7f8c8d;
+            --border: #e1e8ed;
         }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -25,7 +27,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
             position: sticky;
             top: 0;
             z-index: 100;
@@ -35,11 +37,20 @@
             font-size: 1.5rem;
             color: var(--primary);
         }
+        .header-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .user-info {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
         button {
             background-color: var(--primary);
             color: white;
             border: none;
-            padding: 10px 15px;
+            padding: 8px 15px;
             border-radius: 5px;
             cursor: pointer;
             font-weight: bold;
@@ -48,11 +59,22 @@
         button:hover {
             background-color: #357abd;
         }
+        button:disabled {
+            background-color: #a0c4eb;
+            cursor: not-allowed;
+        }
         button.secondary {
-            background-color: #555;
+            background-color: #e2e8f0;
+            color: #4a5568;
         }
         button.secondary:hover {
-            background-color: #666;
+            background-color: #cbd5e1;
+        }
+        button.danger {
+            background-color: #e53e3e;
+        }
+        button.danger:hover {
+            background-color: #c53030;
         }
         .container {
             max-width: 800px;
@@ -64,21 +86,39 @@
         .view { display: none; }
         .view.active { display: block; }
 
-        /* 卡片列表 */
+        /* 卡片列表 (包含封面圖) */
         .comic-card {
             background: var(--card-bg);
-            padding: 20px;
             border-radius: 10px;
             margin-bottom: 20px;
             cursor: pointer;
-            transition: transform 0.2s;
-            border-left: 4px solid var(--primary);
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
         }
         .comic-card:hover {
             transform: translateY(-3px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.05);
         }
-        .comic-card h3 { margin-top: 0; }
-        .comic-card p { color: var(--text-muted); margin-bottom: 0; }
+        .comic-cover {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+            border-bottom: 1px solid var(--border);
+            display: block;
+            background-color: #f0f0f0;
+        }
+        .comic-content {
+            padding: 15px 20px;
+        }
+        .comic-content h3 { margin: 0 0 10px 0; color: var(--text); }
+        .comic-content p { color: var(--text-muted); margin: 0 0 10px 0; }
+        .comic-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
 
         /* 表單 */
         .form-group { margin-bottom: 15px; }
@@ -87,55 +127,48 @@
             width: 100%;
             padding: 10px;
             border-radius: 5px;
-            border: 1px solid #444;
-            background: #333;
-            color: white;
+            border: 1px solid var(--border);
+            background: #fff;
+            color: var(--text);
             box-sizing: border-box;
+            font-family: inherit;
         }
-        textarea { resize: vertical; min-height: 100px; }
+        input[type="text"]:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.2);
+        }
+        textarea { resize: vertical; min-height: 120px; }
         .hint { font-size: 0.8rem; color: var(--text-muted); margin-top: 5px;}
 
-        /* 3D 翻頁閱讀器 */
+        /* 自適應閱讀器 (無黑邊) */
         #viewer-container {
             display: flex;
             flex-direction: column;
             align-items: center;
         }
+        .viewer-header {
+            display: flex; 
+            justify-content: space-between; 
+            width: 100%; 
+            align-items: center;
+            margin-bottom: 15px;
+        }
         .book {
             position: relative;
             width: 100%;
-            max-width: 600px;
-            height: 80vh;
-            perspective: 1500px; /* 3D 深度 */
-            margin-top: 20px;
-        }
-        .page {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            top: 0;
-            left: 0;
-            transform-origin: left center;
-            transition: transform 0.8s cubic-bezier(0.645, 0.045, 0.355, 1);
-            transform-style: preserve-3d;
-            background-color: #000;
-            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
             display: flex;
             justify-content: center;
-            align-items: center;
             cursor: pointer;
-            border-radius: 0 10px 10px 0;
-            overflow: hidden;
-            border: 1px solid #333;
         }
-        .page img {
+        .book img {
+            width: 100%;
+            height: auto;
             max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
+            border-radius: 5px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
             user-select: none;
-        }
-        .page.flipped {
-            transform: rotateY(-180deg);
+            display: block;
         }
         .page-controls {
             margin-top: 20px;
@@ -143,17 +176,6 @@
             gap: 15px;
             align-items: center;
         }
-        .viewer-hint {
-            position: absolute;
-            bottom: 10px;
-            right: 10px;
-            background: rgba(0,0,0,0.7);
-            padding: 5px 10px;
-            border-radius: 5px;
-            font-size: 0.8rem;
-            pointer-events: none;
-        }
-        
         .loading { text-align: center; color: var(--primary); font-size: 1.2rem; margin: 50px 0; }
     </style>
 </head>
@@ -161,9 +183,12 @@
 
     <header>
         <h1>場外聊天室漫畫連載中</h1>
-        <div id="nav-buttons">
+        <div class="header-actions">
+            <span id="user-info" class="user-info">未登入</span>
+            <button id="btn-login" onclick="login()">Google 登入</button>
+            <button id="btn-logout" onclick="logout()" class="secondary" style="display:none;">登出</button>
             <button onclick="switchView('list-view')">漫畫列表</button>
-            <button onclick="switchView('upload-view')">上傳新一話</button>
+            <button id="btn-upload-nav" onclick="prepareUpload()" style="display:none;">上傳新一話</button>
         </div>
     </header>
 
@@ -175,10 +200,11 @@
             <div id="comic-list"></div>
         </div>
 
-        <!-- 上傳畫面 -->
+        <!-- 上傳/編輯畫面 -->
         <div id="upload-view" class="view">
-            <h2>上傳新一話</h2>
+            <h2 id="form-title">上傳新一話</h2>
             <form id="upload-form">
+                <input type="hidden" id="edit-comic-id">
                 <div class="form-group">
                     <label>作品名稱</label>
                     <input type="text" id="comic-title" required placeholder="例如：進擊的場外 第1話">
@@ -193,60 +219,107 @@
                     <div class="hint">請輸入圖片網址，若有多頁請「換行」輸入（一行一個網址）</div>
                 </div>
                 <button type="submit" id="submit-btn">發布漫畫</button>
+                <button type="button" class="secondary" onclick="switchView('list-view')">取消</button>
             </form>
         </div>
 
         <!-- 閱讀畫面 -->
         <div id="viewer-view" class="view">
             <div id="viewer-container">
-                <div style="display: flex; justify-content: space-between; width: 100%; max-width: 600px; align-items: center;">
-                    <h2 id="viewer-title">漫畫標題</h2>
+                <div class="viewer-header">
+                    <div>
+                        <h2 id="viewer-title" style="margin:0 0 5px 0;">漫畫標題</h2>
+                        <div id="viewer-desc" style="color: var(--text-muted); font-size: 0.9rem;"></div>
+                    </div>
                     <button class="secondary" onclick="switchView('list-view')">回列表</button>
                 </div>
-                <p id="viewer-desc" style="color: var(--text-muted); text-align: left; width: 100%; max-width: 600px;"></p>
                 
+                <div class="hint" style="margin-bottom: 10px;">💡 點擊圖片右側下一頁，左側上一頁</div>
                 <div class="book" id="book-container">
-                    <!-- 圖片會由 JS 動態生成在這裡 -->
+                    <img id="current-page-img" src="" alt="漫畫圖片">
                 </div>
                 
                 <div class="page-controls">
                     <button class="secondary" onclick="prevPage()">上一頁</button>
-                    <span id="page-indicator">1 / 1</span>
+                    <span id="page-indicator" style="font-weight: bold;">1 / 1</span>
                     <button onclick="nextPage()">下一頁</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Firebase SDK (ES Module 寫法) -->
+    <!-- Firebase SDK (包含 Auth 與 Realtime Database) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getDatabase, ref, push, set, update, get, child } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
-        // 你的 Firebase 設定
         const firebaseConfig = {
             apiKey: "AIzaSyDOsN1gfKF1nrqaqz8VQIzYIEPqHTnfwg0",
             authDomain: "ai-fashion-guru.firebaseapp.com",
+            databaseURL: "https://ai-fashion-guru-default-rtdb.firebaseio.com",
             projectId: "ai-fashion-guru",
             storageBucket: "ai-fashion-guru.firebasestorage.app",
             messagingSenderId: "726985653163",
             appId: "1:726985653163:web:14e21220b87755ab7fb0ee"
         };
 
-        // 初始化 Firebase
         const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+
+        let currentUser = null;
+        let comicDataCache = {}; // 快取漫畫資料供編輯使用
+
+        // --- 登入與權限管理 ---
+        window.login = () => signInWithPopup(auth, provider).catch(err => alert("登入失敗: " + err.message));
+        window.logout = () => signOut(auth);
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                document.getElementById('user-info').innerText = user.displayName;
+                document.getElementById('btn-login').style.display = 'none';
+                document.getElementById('btn-logout').style.display = 'inline-block';
+                document.getElementById('btn-upload-nav').style.display = 'inline-block';
+            } else {
+                document.getElementById('user-info').innerText = '未登入';
+                document.getElementById('btn-login').style.display = 'inline-block';
+                document.getElementById('btn-logout').style.display = 'none';
+                document.getElementById('btn-upload-nav').style.display = 'none';
+            }
+            loadComics(); // 重新載入列表以更新「編輯」按鈕顯示狀態
+        });
 
         // --- UI 邏輯 ---
         window.switchView = (viewId) => {
             document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
             document.getElementById(viewId).classList.add('active');
             if(viewId === 'list-view') loadComics();
+        };
+
+        window.prepareUpload = () => {
+            document.getElementById('form-title').innerText = "上傳新一話";
+            document.getElementById('submit-btn').innerText = "發布漫畫";
+            document.getElementById('upload-form').reset();
+            document.getElementById('edit-comic-id').value = "";
+            switchView('upload-view');
+        };
+
+        window.editComic = (id, event) => {
+            event.stopPropagation(); // 避免觸發卡片的點擊閱讀
+            const data = comicDataCache[id];
+            if(!data) return;
+
+            document.getElementById('form-title').innerText = "編輯漫畫";
+            document.getElementById('submit-btn').innerText = "儲存修改";
+            document.getElementById('edit-comic-id').value = id;
+            document.getElementById('comic-title').value = data.title;
+            document.getElementById('comic-desc').value = data.description;
+            document.getElementById('comic-urls').value = (data.images || []).join('\n');
             
-            // 如果離開閱讀器，重置閱讀狀態
-            if(viewId !== 'viewer-view') {
-                document.getElementById('book-container').innerHTML = '';
-            }
+            switchView('upload-view');
         };
 
         // --- 載入漫畫列表 ---
@@ -257,131 +330,156 @@
             loading.style.display = 'block';
 
             try {
-                const q = query(collection(db, "comics"), orderBy("createdAt", "desc"));
-                const querySnapshot = await getDocs(q);
-                
-                if (querySnapshot.empty) {
-                    listDiv.innerHTML = '<p>目前還沒有任何漫畫，趕快上傳第一話吧！</p>';
-                } else {
-                    querySnapshot.forEach((doc) => {
-                        const data = doc.data();
+                const snapshot = await get(child(ref(db), 'comics'));
+                if (snapshot.exists()) {
+                    const dataObj = snapshot.val();
+                    comicDataCache = dataObj; // 更新快取
+                    
+                    const comicsArray = Object.keys(dataObj).map(key => ({
+                        id: key,
+                        ...dataObj[key]
+                    }));
+                    comicsArray.sort((a, b) => b.createdAt - a.createdAt);
+
+                    comicsArray.forEach((data) => {
+                        const isOwner = currentUser && data.authorId === currentUser.uid;
+                        const firstImg = (data.images && data.images.length > 0) ? data.images[0] : '';
+                        
                         const card = document.createElement('div');
                         card.className = 'comic-card';
-                        card.innerHTML = `
-                            <h3>${escapeHtml(data.title)}</h3>
-                            <p>${escapeHtml(data.description)}</p>
-                            <p style="font-size: 0.8rem; margin-top: 10px;">共 ${data.images.length} 頁</p>
-                        `;
-                        // 點擊閱讀
                         card.onclick = () => openViewer(data);
+
+                        let coverHtml = firstImg ? `<img src="${firstImg}" class="comic-cover" onerror="this.style.display='none'">` : '';
+                        
+                        let actionsHtml = isOwner ? `
+                            <div class="comic-actions">
+                                <button class="secondary" onclick="editComic('${data.id}', event)">編輯作品</button>
+                            </div>
+                        ` : '';
+
+                        card.innerHTML = `
+                            ${coverHtml}
+                            <div class="comic-content">
+                                <h3>${escapeHtml(data.title)}</h3>
+                                <p>${escapeHtml(data.description)}</p>
+                                <span class="hint">共 ${data.images ? data.images.length : 0} 頁</span>
+                                ${actionsHtml}
+                            </div>
+                        `;
                         listDiv.appendChild(card);
                     });
+                } else {
+                    listDiv.innerHTML = '<p style="text-align:center; color:#777;">目前還沒有任何漫畫，趕快登入並上傳第一話吧！</p>';
                 }
             } catch (error) {
                 console.error("載入失敗:", error);
-                listDiv.innerHTML = `<p style="color:red;">載入失敗，請檢查資料庫權限設定。錯誤：${error.message}</p>`;
+                listDiv.innerHTML = `<p style="color:red; text-align:center;">載入失敗：${error.message}</p>`;
             } finally {
                 loading.style.display = 'none';
             }
         }
 
-        // --- 上傳漫畫 ---
+        // --- 上傳/修改漫畫 ---
         document.getElementById('upload-form').addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (!currentUser) {
+                alert("請先登入後再發布！");
+                return;
+            }
+
             const btn = document.getElementById('submit-btn');
             btn.disabled = true;
-            btn.innerText = '上傳中...';
+            btn.innerText = '處理中...';
 
+            const editId = document.getElementById('edit-comic-id').value;
             const title = document.getElementById('comic-title').value;
             const desc = document.getElementById('comic-desc').value;
-            // 將輸入的網址按換行符分割，並過濾掉空行
             const urls = document.getElementById('comic-urls').value.split('\n').map(url => url.trim()).filter(url => url);
 
             if (urls.length === 0) {
                 alert('請至少輸入一張圖片網址！');
                 btn.disabled = false;
-                btn.innerText = '發布漫畫';
+                btn.innerText = editId ? '儲存修改' : '發布漫畫';
                 return;
             }
 
             try {
-                await addDoc(collection(db, "comics"), {
+                const comicData = {
                     title: title,
                     description: desc,
                     images: urls,
-                    createdAt: serverTimestamp()
-                });
-                alert('發布成功！');
+                    authorId: currentUser.uid,
+                    authorName: currentUser.displayName
+                };
+
+                if (editId) {
+                    // 更新現有漫畫 (不修改創建時間)
+                    await update(ref(db, 'comics/' + editId), comicData);
+                    alert('修改成功！');
+                } else {
+                    // 新增漫畫
+                    comicData.createdAt = Date.now();
+                    const newComicRef = push(ref(db, 'comics'));
+                    await set(newComicRef, comicData);
+                    alert('發布成功！');
+                }
+                
                 document.getElementById('upload-form').reset();
                 window.switchView('list-view');
             } catch (error) {
-                console.error("上傳失敗:", error);
-                alert('上傳失敗: ' + error.message);
+                console.error("操作失敗:", error);
+                alert('操作失敗: ' + error.message);
             } finally {
                 btn.disabled = false;
-                btn.innerText = '發布漫畫';
+                btn.innerText = editId ? '儲存修改' : '發布漫畫';
             }
         });
 
-        // --- 閱讀器與 3D 翻頁邏輯 ---
+        // --- 閱讀器自適應大小邏輯 ---
         let currentPages = [];
         let currentPageIndex = 0;
 
         window.openViewer = (data) => {
             document.getElementById('viewer-title').innerText = data.title;
             document.getElementById('viewer-desc').innerText = data.description;
-            currentPages = data.images;
+            currentPages = data.images || [];
             currentPageIndex = 0;
             
-            const book = document.getElementById('book-container');
-            book.innerHTML = ''; // 清空書本
+            if (currentPages.length > 0) {
+                renderCurrentPage();
+            } else {
+                document.getElementById('current-page-img').src = '';
+                document.getElementById('current-page-img').alt = '無圖片';
+            }
 
-            // 動態生成書頁 (注意 z-index：第一頁要在最上層，所以 z-index 最大)
-            const total = currentPages.length;
-            currentPages.forEach((url, index) => {
-                const pageDiv = document.createElement('div');
-                pageDiv.className = 'page';
-                // 設定 z-index 確保正確堆疊
-                pageDiv.style.zIndex = total - index;
-                
-                const img = document.createElement('img');
-                img.src = url;
-                img.onerror = () => { img.src = 'https://via.placeholder.com/600x800.png?text=Image+Not+Found'; };
-                
-                // 點擊圖片右半邊下一頁，左半邊上一頁
-                pageDiv.onclick = (e) => {
-                    const rect = pageDiv.getBoundingClientRect();
-                    const clickX = e.clientX - rect.left;
-                    if (clickX > rect.width / 2) {
-                        window.nextPage();
-                    } else {
-                        window.prevPage();
-                    }
-                };
-
-                // 在第一頁加上提示文字
-                if (index === 0 && total > 1) {
-                    const hint = document.createElement('div');
-                    hint.className = 'viewer-hint';
-                    hint.innerText = '點擊畫面右側翻頁 ➔';
-                    pageDiv.appendChild(hint);
-                }
-
-                pageDiv.appendChild(img);
-                book.appendChild(pageDiv);
-            });
-
-            updatePageIndicator();
             window.switchView('viewer-view');
+        };
+
+        function renderCurrentPage() {
+            const imgEl = document.getElementById('current-page-img');
+            imgEl.src = currentPages[currentPageIndex];
+            imgEl.onerror = () => { imgEl.src = 'https://via.placeholder.com/800x600?text=圖片無法載入'; };
+            updatePageIndicator();
+            window.scrollTo(0, 0); // 翻頁後回到最上方
+        }
+
+        // 點擊圖片左右兩側翻頁
+        document.getElementById('current-page-img').onclick = (e) => {
+            const imgEl = e.target;
+            const rect = imgEl.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            
+            if (clickX > rect.width / 2) {
+                window.nextPage();
+            } else {
+                window.prevPage();
+            }
         };
 
         window.nextPage = () => {
             if (currentPageIndex < currentPages.length - 1) {
-                const pages = document.querySelectorAll('.page');
-                // 將當前頁面加上 flipped class (翻過去)
-                pages[currentPageIndex].classList.add('flipped');
                 currentPageIndex++;
-                updatePageIndicator();
+                renderCurrentPage();
             } else {
                 alert('這已經是最後一頁囉！');
             }
@@ -390,10 +488,7 @@
         window.prevPage = () => {
             if (currentPageIndex > 0) {
                 currentPageIndex--;
-                const pages = document.querySelectorAll('.page');
-                // 將上一頁的 flipped class 移除 (翻回來)
-                pages[currentPageIndex].classList.remove('flipped');
-                updatePageIndicator();
+                renderCurrentPage();
             }
         };
 
@@ -401,9 +496,8 @@
             document.getElementById('page-indicator').innerText = `${currentPageIndex + 1} / ${currentPages.length}`;
         }
 
-        // 避免 XSS 攻擊的簡單處理
         function escapeHtml(unsafe) {
-            return (unsafe || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+            return (unsafe || "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
         // 初始載入
