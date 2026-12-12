@@ -1,0 +1,4148 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>巴哈倖存者：場外大亂鬥｜Baha Survivors: Off-Topic Mayhem</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #090d16;
+      color: #f1f5f9;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    input, textarea, select { user-select: text; -webkit-user-select: text; }
+    .voxel-card {
+      background: rgba(15, 23, 42, 0.84);
+      border: 2px solid #1e293b;
+      box-shadow: 0 5px 0 #020617;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.12s ease;
+    }
+    .voxel-card:hover { border-color: #38bdf8; }
+    .voxel-selected {
+      border-color: #22d3ee !important;
+      background: rgba(14, 116, 144, 0.34) !important;
+      box-shadow: 0 0 0 1px #22d3ee, 0 5px 0 #083344 !important;
+    }
+    .voxel-btn {
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .voxel-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+    }
+    .voxel-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: #0f172a; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 0;
+      cursor: grab;
+      touch-action: none;
+    }
+    #game-canvas:active { cursor: grabbing; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .solo-rainbow-btn {
+      background: linear-gradient(120deg, #f43f5e, #f59e0b, #10b981, #06b6d4, #6366f1);
+      background-size: 200% 200%;
+    }
+  </style>
+</head>
+<body class="w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
+
+  <!-- PERSISTENT FULL-SCREEN 3D VOXEL WORLD CANVAS -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- LOBBY VIEW -->
+  <div id="lobby-view" class="fixed inset-0 z-10 flex flex-col justify-between p-2.5 sm:p-4 pb-28 pointer-events-none overflow-y-auto gap-2.5">
+    <!-- Header Bar -->
+    <header class="voxel-card rounded-xl p-2.5 sm:p-3.5 flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg border-2 border-cyan-200">
+          <svg viewBox="0 0 24 24" class="w-6 h-6 text-slate-950" fill="currentColor">
+            <path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.6 8 12 11.7 5.4 8 12 4.3zM5 9.8l6 3.3v6.5l-6-3.3V9.8zm8 9.8v-6.5l6-3.3v6.5l-6 3.3z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-black tracking-tight text-white flex flex-wrap items-center gap-2">
+            巴哈倖存者：場外大亂鬥 <span class="text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">Baha Survivors: Off-Topic Mayhem</span>
+          </h1>
+          <div class="flex items-center gap-2 text-xs text-slate-300">
+            <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="conn-text">正在匿名連線...</span>
+            <span class="hidden md:inline text-cyan-300 font-semibold">｜拖曳轉視角・WASD 跑・Space 跳</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Player Profile & Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 rounded-lg px-3 py-1.5">
+          <span id="my-rank-badge" class="text-sm font-bold px-2 py-0.5 rounded bg-amber-900/60 text-amber-300 border border-amber-700">蔡B巴</span>
+          <span id="my-score-text" class="text-sm font-bold text-slate-200">0 分</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5">
+          <input id="nickname-input" type="text" maxlength="16" placeholder="輸入暱稱" class="bg-transparent text-sm text-white w-28 sm:w-32 focus:outline-none" />
+          <button id="save-name-btn" class="text-xs bg-slate-700 hover:bg-slate-600 text-slate-100 px-2.5 py-1 rounded font-bold">儲存</button>
+        </div>
+
+        <button id="google-link-btn" class="voxel-btn flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-900 text-xs sm:text-sm font-bold px-3 py-2 rounded-lg">
+          <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>
+          <span id="google-link-label">綁定 Google 帳號</span>
+        </button>
+
+        <button id="toggle-lobby-panels-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-cyan-500/50 text-cyan-300 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold">
+          📋 收起面板
+        </button>
+
+        <button id="lobby-mute-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold">
+          🔊 音效開
+        </button>
+      </div>
+    </header>
+
+    <!-- Draggable & Collapsible Online Players Window (Collapsed by default: shows count only) -->
+    <div id="online-players-box" class="fixed top-16 sm:top-14 right-3 z-20 w-44 sm:w-48 bg-slate-950/60 border border-slate-700/70 rounded-xl p-2 flex flex-col gap-1.5 pointer-events-auto shadow-lg select-none">
+      <div id="online-players-header" class="flex items-center justify-between gap-1 cursor-move touch-none">
+        <div class="flex items-center gap-1">
+          <span class="text-slate-400 text-xs">⋮⋮</span>
+          <span id="online-count" class="text-xs font-extrabold text-cyan-300">👥 線上 0 人</span>
+        </div>
+        <span id="online-toggle-icon" class="text-[11px] text-slate-300 font-bold px-1">▾</span>
+      </div>
+      <div id="players-list" class="hidden flex-1 flex-col gap-1 overflow-y-auto scrollbar-thin pr-0.5 text-xs max-h-40 border-t border-slate-800/80 pt-1.5"></div>
+    </div>
+
+    <!-- Main Lobby Panels -->
+    <main id="lobby-panels" class="grid grid-cols-1 lg:grid-cols-12 gap-3 my-auto items-start">
+      <!-- Left Column: Draggable & Collapsible Solo Ranked Survival Top 10 Leaderboard -->
+      <section class="lg:col-span-4 flex flex-col gap-3 pointer-events-none items-start">
+        <div id="leaderboard-box" class="fixed top-16 sm:top-14 left-3 z-20 voxel-card rounded-xl p-2.5 flex flex-col gap-2 w-52 sm:w-56 pointer-events-auto select-none shadow-lg">
+          <div id="leaderboard-header" class="flex items-center justify-between gap-1.5 w-full cursor-move touch-none">
+            <span class="text-slate-400 text-xs shrink-0">⋮⋮</span>
+            <h2 class="flex-1 text-center text-xs sm:text-sm font-extrabold tracking-wider text-amber-300">🏆 單人牌位生存榜</h2>
+            <span id="leaderboard-toggle-icon" class="text-xs font-bold text-slate-300 px-1 shrink-0">▾</span>
+          </div>
+          <div id="leaderboard-list" class="hidden flex-col gap-1.5 overflow-y-auto scrollbar-thin pr-1 text-xs max-h-72 border-t border-slate-800 pt-2">
+            <div class="text-xs text-slate-400 text-center py-3">尚無單人牌位紀錄，快去挑戰吧！</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Center Spacer -->
+      <div class="hidden lg:flex lg:col-span-4 flex-col items-center justify-end min-h-[260px] pointer-events-none">
+        <div class="bg-slate-950/75 border border-cyan-500/40 rounded-full px-4 py-2 text-sm font-bold text-cyan-200 shadow-lg">
+          🎮 拖曳轉視角・WASD 跑・Space 跳・E 技能
+        </div>
+      </div>
+
+      <!-- Right Column: Combat Settings Button, Online Players & Enlarged Chat -->
+      <section class="lg:col-span-4 flex flex-col gap-3 pointer-events-auto">
+        <button id="open-combat-settings-btn" class="voxel-btn w-full rounded-xl p-3.5 bg-gradient-to-r from-indigo-600 via-cyan-600 to-teal-600 hover:from-indigo-500 hover:to-teal-500 border-2 border-cyan-300/60 text-left flex items-center justify-between gap-2 shadow-xl">
+          <div>
+            <div class="text-base font-black text-white flex items-center gap-2">⚔️ 玩家戰鬥設定</div>
+            <div id="combat-settings-summary" class="text-xs font-bold text-cyan-100 mt-0.5">🛡️ 方塊戰士 ・ 🏹 暴風箭雨流</div>
+          </div>
+          <span class="text-xs font-black px-2.5 py-1 rounded-lg bg-slate-950/60 text-cyan-200 border border-cyan-400/40 shrink-0">切換設定 ▸</span>
+        </button>
+
+        <div class="voxel-card rounded-xl p-3.5 flex flex-col gap-2.5 h-80 sm:h-[370px]">
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-cyan-400">💬 場外即時聊天室與方塊貼圖</h2>
+          <div id="chat-messages" class="flex-1 overflow-y-auto scrollbar-thin bg-slate-900/75 rounded-lg p-2.5 flex flex-col gap-2 text-sm sm:text-[15px] border border-slate-800"></div>
+          <div id="sticker-bar" class="flex flex-wrap gap-1.5"></div>
+          <form id="chat-form" class="flex gap-2">
+            <input id="chat-input" type="text" maxlength="100" placeholder="輸入訊息..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400" />
+            <button type="submit" class="voxel-btn bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-sm">發送</button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom-Center Swipeable Mode Switcher (單人牌位模式 <-> 多人模式) -->
+    <div id="bottom-mode-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-auto">
+      <div class="flex items-center gap-1.5">
+        <button id="mode-prev-btn" class="voxel-btn w-8 h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700 text-slate-300 font-black text-sm flex items-center justify-center">‹</button>
+        <div id="mode-swipe-track" class="w-48 sm:w-56 overflow-x-auto snap-x snap-mandatory flex items-center gap-3 px-2 py-1 no-scrollbar scroll-smooth touch-pan-x">
+          <button id="solo-start-btn" class="voxel-btn solo-rainbow-btn shrink-0 snap-center w-44 sm:w-52 h-16 sm:h-20 px-4 rounded-2xl text-white font-black text-base sm:text-lg tracking-wide shadow-2xl border-2 border-white/70 flex flex-col items-center justify-center leading-tight">
+            <span class="drop-shadow">🎮 單人牌位模式</span>
+            <span class="text-[11px] font-bold text-white/90 mt-0.5">點擊立即開戰</span>
+          </button>
+          <button id="open-multiplayer-btn" class="voxel-btn shrink-0 snap-center w-44 sm:w-52 h-16 sm:h-20 px-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-base sm:text-lg tracking-wide shadow-2xl border-2 border-cyan-200/80 flex flex-col items-center justify-center leading-tight">
+            <span>🏠 多人模式</span>
+            <span class="text-[11px] font-bold text-slate-900/90 mt-0.5">展開房間列表 ▸</span>
+          </button>
+        </div>
+        <button id="mode-next-btn" class="voxel-btn w-8 h-10 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700 text-slate-300 font-black text-sm flex items-center justify-center">›</button>
+      </div>
+      <div class="flex items-center gap-2 bg-slate-950/75 px-3 py-0.5 rounded-full border border-slate-800 text-[11px] text-slate-300 font-bold">
+        <span id="mode-dot-0" class="w-2 h-2 rounded-full bg-amber-400 transition-all"></span>
+        <span>左右滑動切換模式</span>
+        <span id="mode-dot-1" class="w-2 h-2 rounded-full bg-slate-600 transition-all"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTIPLAYER MODAL (Expanded when clicking 多人模式) -->
+  <div id="multiplayer-modal" class="hidden fixed inset-0 z-40 bg-slate-950/30 flex items-center justify-center p-4">
+    <div class="voxel-card rounded-2xl p-5 max-w-lg w-full flex flex-col gap-3 border-cyan-400 max-h-[90vh] overflow-y-auto scrollbar-thin">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div class="flex items-center gap-2">
+          <h3 class="text-xl font-black text-cyan-400">🏠 多人模式</h3>
+          <span id="room-count-badge" class="text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-cyan-300">0 房</span>
+        </div>
+        <button id="close-multiplayer-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-lg">關閉</button>
+      </div>
+
+      <!-- Active Rooms List -->
+      <div id="rooms-list" class="flex flex-col gap-1.5 max-h-40 overflow-y-auto scrollbar-thin pr-1"></div>
+
+      <!-- Create Room Form -->
+      <div class="pt-2.5 border-t border-slate-800 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-300">➕ 開設新房間</span>
+          <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">🤝 共鬥模式（彈幕技能共同顯示）</span>
+        </div>
+
+        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2.5">
+          <span class="text-xs sm:text-sm font-bold text-slate-200">🗺️ 選擇地圖</span>
+          <div class="flex items-center gap-2">
+            <button id="biome-prev-btn" type="button" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 w-8 h-8 rounded-lg text-sm font-black text-white">‹</button>
+            <button id="biome-current-btn" type="button" class="text-sm font-black text-cyan-300 min-w-[118px] text-center hover:text-cyan-200">🌿 ACG草原</button>
+            <button id="biome-next-btn" type="button" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 w-8 h-8 rounded-lg text-sm font-black text-white">›</button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label for="room-name-input" class="text-xs font-bold text-slate-300">房間名稱</label>
+          <input id="room-name-input" type="text" maxlength="18" placeholder="輸入房間名稱（例如：場外休閒團）" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+
+        <button id="create-room-btn" class="voxel-btn w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-sm tracking-wide">
+          🚀 開設房間（進入準備大廳）
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMBAT SETTINGS MODAL (Class & Initial Weapon) -->
+  <div id="combat-settings-modal" class="hidden fixed inset-0 z-40 bg-slate-950/25 flex items-center justify-center p-4">
+    <div class="voxel-card rounded-2xl p-5 max-w-2xl w-full flex flex-col gap-4 border-cyan-400 max-h-[90vh] overflow-y-auto scrollbar-thin">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-xl font-black text-white">⚔️ 玩家戰鬥設定</h3>
+          <p class="text-xs text-cyan-300 mt-0.5">選擇出戰職業與初始彈幕流派，職業切換將即時更新 3D 角色外觀</p>
+        </div>
+        <button id="close-combat-settings-btn" class="voxel-btn bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs sm:text-sm font-black px-4 py-2 rounded-lg">✅ 完成設定</button>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <h4 class="text-sm font-extrabold uppercase tracking-wider text-cyan-400">職業選擇 (即時切換 3D)</h4>
+        <div id="class-list" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <h4 class="text-sm font-extrabold uppercase tracking-wider text-cyan-400">初始彈幕流派 (5 選 1)</h4>
+        <div id="weapon-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROOM WAITING LOBBY MODAL (Ready check, Kick, Transfer Host) -->
+  <div id="room-lobby-modal" class="hidden fixed inset-0 z-40 bg-slate-950/35 flex items-center justify-center p-4">
+    <div class="voxel-card rounded-2xl p-5 sm:p-6 max-w-lg w-full flex flex-col gap-4 border-cyan-400">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 id="rl-title" class="text-xl font-black text-white">房間：COOP-01</h3>
+          <p id="rl-subtitle" class="text-xs sm:text-sm text-cyan-300 font-semibold mt-0.5">🤝 共鬥模式 ・ 🌿 ACG草原</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="rl-invite-btn" class="hidden voxel-btn bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold px-3 py-2 rounded-lg">📨 邀請玩家</button>
+          <button id="rl-leave-btn" class="voxel-btn bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white text-xs font-bold px-3 py-2 rounded-lg">🚪 離開房間</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-sm font-bold text-slate-300">房間內玩家</span>
+          <span id="rl-ready-summary" class="text-xs font-bold text-amber-300">等待全員準備...</span>
+        </div>
+        <div id="rl-members-list" class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col gap-2 max-h-60 overflow-y-auto scrollbar-thin"></div>
+      </div>
+
+      <div class="flex gap-3 pt-1">
+        <button id="rl-ready-btn" class="voxel-btn flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm">
+          ✅ 準備就緒
+        </button>
+        <button id="rl-start-btn" class="voxel-btn flex-1 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-black text-sm hidden" disabled>
+          🚀 開始遊戲
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INVITE LOBBY PLAYERS MODAL -->
+  <div id="invite-modal" class="hidden fixed inset-0 z-50 bg-slate-950/35 flex items-center justify-center p-4">
+    <div class="voxel-card rounded-2xl p-5 max-w-md w-full flex flex-col gap-3 border-indigo-400">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div>
+          <h3 class="text-lg font-black text-white">📨 邀請大廳玩家</h3>
+          <p id="invite-modal-subtitle" class="text-xs text-cyan-300 mt-0.5"></p>
+        </div>
+        <button id="close-invite-modal-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-lg">關閉</button>
+      </div>
+      <div id="invite-candidates-list" class="flex flex-col gap-1.5 max-h-60 overflow-y-auto scrollbar-thin"></div>
+    </div>
+  </div>
+
+  <!-- INCOMING INVITE BANNER -->
+  <div id="invite-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-slate-950/95 border-2 border-indigo-400 rounded-2xl p-3.5 shadow-2xl flex flex-wrap items-center gap-3 max-w-md w-[92vw]">
+    <div class="flex-1 min-w-[180px]">
+      <div class="text-xs font-black text-indigo-300">📩 收到組隊邀請</div>
+      <div id="invite-banner-text" class="text-sm font-bold text-white mt-0.5"></div>
+    </div>
+    <div class="flex gap-2">
+      <button id="invite-accept-btn" class="voxel-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3.5 py-2 rounded-lg">✅ 加入</button>
+      <button id="invite-decline-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs px-3 py-2 rounded-lg">婉拒</button>
+    </div>
+  </div>
+
+  <!-- GAME HUD VIEW -->
+  <div id="game-view" class="hidden fixed inset-0 z-20 pointer-events-none">
+    <!-- Top-Left HUD -->
+    <div class="fixed top-3 left-3 flex flex-col gap-2 max-w-[290px] sm:max-w-xs">
+      <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-3 shadow-lg">
+        <div class="flex items-center justify-between gap-3 mb-2">
+          <span id="hud-level" class="text-base font-black px-2.5 py-0.5 rounded-lg bg-cyan-500 text-slate-950">LV 1</span>
+          <span id="hud-timer" class="text-base font-mono font-bold text-white">00:00</span>
+          <span id="hud-kills" class="text-sm font-bold text-amber-300">💀 0</span>
+        </div>
+        <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700 mb-1.5">
+          <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all duration-150" style="width: 100%"></div>
+        </div>
+        <div class="flex justify-between text-xs text-slate-200 font-bold mb-1.5">
+          <span id="hud-hp-text">HP 100 / 100</span>
+          <span id="hud-score-text">分數: 0</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="hud-xp-bar" class="h-full bg-cyan-400 transition-all duration-150" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div id="hud-zone-box" class="hidden bg-rose-950/85 border border-rose-500/60 rounded-lg px-3 py-1.5 text-xs font-bold text-rose-200">
+        ⚠️ 安全區半徑: <span id="hud-zone-radius">45</span>m
+      </div>
+    </div>
+
+    <!-- Top-Right HUD -->
+    <div class="fixed top-3 right-3 flex flex-col items-end gap-2 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <button id="game-mute-btn" class="bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-white text-sm font-bold px-3 py-1.5 rounded-lg">🔊</button>
+        <button id="exit-game-btn" class="bg-rose-600/90 hover:bg-rose-500 text-white text-sm font-bold px-3.5 py-1.5 rounded-lg shadow">撤退大廳</button>
+      </div>
+      <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2.5 text-xs w-52 pointer-events-none">
+        <div class="font-bold text-cyan-400 mb-1 flex justify-between">
+          <span id="hud-mode-label">共鬥模式</span>
+          <span id="hud-seed-label" class="font-mono text-cyan-300">♾️ 迴圈地圖</span>
+        </div>
+        <div id="hud-sync-role" class="text-[11px] text-emerald-400 font-semibold mb-1.5"></div>
+        <div id="hud-remote-players" class="flex flex-col gap-1 text-slate-200"></div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right Weapons, Jump & Active Skill -->
+    <div class="fixed bottom-4 right-4 flex items-end gap-2.5 pointer-events-auto">
+      <div id="hud-weapons" class="flex flex-wrap gap-1.5 max-w-[220px] justify-end pointer-events-none"></div>
+      <button id="jump-btn" class="voxel-btn touch-none w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 border-2 border-emerald-200 flex flex-col items-center justify-center text-slate-950 font-black shadow-xl">
+        <span class="text-xl leading-none">⬆️</span>
+        <span class="text-[11px] mt-0.5">跳躍</span>
+      </button>
+      <button id="skill-btn" class="voxel-btn touch-none relative w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 border-2 border-amber-200 flex flex-col items-center justify-center text-slate-950 font-black shadow-xl">
+        <span id="skill-icon" class="text-xl leading-none">⚡</span>
+        <span class="text-[10px] mt-0.5">[E] 技能</span>
+        <div id="skill-cd-overlay" class="hidden absolute inset-0 bg-slate-950/80 rounded-2xl flex items-center justify-center text-white text-sm font-mono font-bold"></div>
+      </button>
+    </div>
+
+    <!-- Dynamic Floating Virtual Joystick (appears where empty screen is pressed) -->
+    <div id="joystick-zone" class="hidden fixed w-28 h-28 rounded-full bg-slate-900/50 border-2 border-cyan-400/75 flex items-center justify-center touch-none pointer-events-none z-30 shadow-xl">
+      <div id="joystick-knob" class="w-11 h-11 rounded-full bg-cyan-400/90 border-2 border-white shadow-lg pointer-events-none"></div>
+    </div>
+
+    <!-- Level-Up 3-Choice Modal -->
+    <div id="levelup-modal" class="hidden fixed inset-x-0 top-16 z-30 flex justify-center px-3 pointer-events-none">
+      <div class="pointer-events-auto bg-slate-950/60 border-2 border-cyan-400/80 rounded-2xl p-4 max-w-2xl w-full shadow-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 class="text-base sm:text-lg font-black text-cyan-300">✨ 升級！選擇強化（按 1 / 2 / 3 或點擊）</h3>
+          <div class="flex items-center gap-2">
+            <span id="levelup-invuln-badge" class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-500/50">🛡️ 無敵保護中</span>
+            <span id="levelup-countdown" class="text-sm font-black px-2.5 py-0.5 rounded-lg bg-amber-500 text-slate-950 font-mono">5s</span>
+          </div>
+        </div>
+        <div id="levelup-choices" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+    </div>
+
+    <!-- Game Over / Settlement Modal -->
+    <div id="gameover-modal" class="hidden fixed inset-0 z-40 bg-slate-950/40 flex items-center justify-center p-4 pointer-events-auto">
+      <div class="voxel-card rounded-2xl p-6 max-w-md w-full text-center flex flex-col gap-4 border-cyan-500">
+        <div id="gameover-title" class="text-2xl font-black text-white">對戰結算</div>
+        <div id="gameover-subtitle" class="text-sm text-cyan-300 font-semibold"></div>
+        <div class="grid grid-cols-3 gap-2 bg-slate-900 rounded-xl p-3 border border-slate-800">
+          <div>
+            <div class="text-xs text-slate-400">存活時間</div>
+            <div id="res-time" class="text-lg font-black text-white">00:00</div>
+          </div>
+          <div>
+            <div class="text-xs text-slate-400">擊殺數</div>
+            <div id="res-kills" class="text-lg font-black text-amber-300">0</div>
+          </div>
+          <div>
+            <div class="text-xs text-slate-400">本局積分</div>
+            <div id="res-score" class="text-lg font-black text-emerald-400">+0</div>
+          </div>
+        </div>
+        <div class="text-sm text-slate-200">
+          目前牌位：<span id="res-rank" class="font-bold text-amber-300">蔡B巴</span>
+        </div>
+        <div class="flex gap-3">
+          <button id="res-lobby-btn" class="voxel-btn flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm">返回大廳</button>
+          <button id="res-retry-btn" class="voxel-btn flex-1 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-sm">再來一局</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SCRIPT -->
+  <script type="module">
+    // =========================================================================
+    // 1. FIREBASE INITIALIZATION (Modular SDK v10+ with Offline Fallback)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyCDRIrvNX4_SrSSoe6uEkkcVcfU2RT-FvE",
+      authDomain: "outside-the-venue-card.firebaseapp.com",
+      databaseURL: "https://outside-the-venue-card-default-rtdb.firebaseio.com",
+      projectId: "outside-the-venue-card",
+      storageBucket: "outside-the-venue-card.firebasestorage.app",
+      messagingSenderId: "1099496771710",
+      appId: "1:1099496771710:web:0229c7094f5be34085082f",
+      measurementId: "G-3RDYEJYXR6"
+    };
+
+    let app = null, auth = null, db = null;
+    let fbAuthMod = null, fbDbMod = null;
+    const ref = (...args) => fbDbMod.ref(...args);
+    const set = (...args) => fbDbMod.set(...args);
+    const update = (...args) => fbDbMod.update(...args);
+    const push = (...args) => fbDbMod.push(...args);
+    const get = (...args) => fbDbMod.get(...args);
+    const onValue = (...args) => fbDbMod.onValue(...args);
+    const onDisconnect = (...args) => fbDbMod.onDisconnect(...args);
+    const serverTimestamp = (...args) => fbDbMod.serverTimestamp(...args);
+    const query = (...args) => fbDbMod.query(...args);
+    const limitToLast = (...args) => fbDbMod.limitToLast(...args);
+    const signInAnonymously = (...args) => fbAuthMod.signInAnonymously(...args);
+    const GoogleAuthProvider = function() { return new fbAuthMod.GoogleAuthProvider(); };
+    GoogleAuthProvider.credentialFromError = (e) => fbAuthMod.GoogleAuthProvider.credentialFromError(e);
+    const linkWithPopup = (...args) => fbAuthMod.linkWithPopup(...args);
+    const signInWithCredential = (...args) => fbAuthMod.signInWithCredential(...args);
+    const onAuthStateChanged = (...args) => fbAuthMod.onAuthStateChanged(...args);
+
+    // =========================================================================
+    // 2. GAME DATA DEFINITIONS
+    // =========================================================================
+    const RANKS = [
+      { name: "蔡B巴", min: 0, color: "bg-stone-800/80 text-stone-300 border-stone-600" },
+      { name: "潛水路人", min: 300, color: "bg-slate-700 text-slate-200 border-slate-500" },
+      { name: "邊緣肥宅", min: 800, color: "bg-amber-900/60 text-amber-300 border-amber-700" },
+      { name: "臭宅", min: 1500, color: "bg-lime-900/60 text-lime-300 border-lime-700" },
+      { name: "30年的手速", min: 2500, color: "bg-emerald-500/20 text-emerald-300 border-emerald-500" },
+      { name: "引戰大師", min: 4000, color: "bg-rose-500/20 text-rose-300 border-rose-500" },
+      { name: "反串教主", min: 6000, color: "bg-violet-500/20 text-violet-300 border-violet-500" },
+      { name: "巴哈老害", min: 9000, color: "bg-cyan-500/20 text-cyan-300 border-cyan-400" },
+      { name: "傳說中的巴友", min: 13000, color: "bg-fuchsia-500/25 text-fuchsia-300 border-fuchsia-400" }
+    ];
+
+    function getRankByScore(score) {
+      let current = RANKS[0];
+      for (const r of RANKS) {
+        if (score >= r.min) current = r;
+      }
+      return current;
+    }
+
+    const CLASSES = {
+      warrior: {
+        id: "warrior", name: "場外巨巨", icon: "🛡️", color: 0x2563eb, hairColor: 0x78350f,
+        hp: 150, speed: 8.0, cdr: 0, magnet: 3.5, crit: 0.08, closeBonus: 1.25, healOnKill: 0,
+        skillName: "旋風水桶斬", skillCd: 6,
+        desc: "高血量(150)、近距增傷，[E] 旋風水桶衝鋒＋護盾"
+      },
+      ranger: {
+        id: "ranger", name: "鍵盤狙擊手", icon: "🏹", color: 0x16a34a, hairColor: 0x92400e,
+        hp: 100, speed: 9.6, cdr: 0.05, magnet: 3.8, crit: 0.12, closeBonus: 1.0, projSpeedBonus: 1.3, healOnKill: 0,
+        skillName: "後跳吃宵夜", skillCd: 5,
+        desc: "高移速、彈幕加速，[E] 後跳閃避順便吃宵夜"
+      },
+      mage: {
+        id: "mage", name: "魔法小卡師", icon: "🔮", color: 0x9333ea, hairColor: 0xe2e8f0,
+        hp: 90, speed: 8.2, cdr: 0.22, magnet: 6.0, crit: 0.10, closeBonus: 1.0, healOnKill: 0,
+        skillName: "課金閃現", skillCd: 5.5,
+        desc: "冷卻縮減22%、大範圍吸經驗，[E] 刷卡瞬移閃現"
+      },
+      assassin: {
+        id: "assassin", name: "漆黑雙刀流", icon: "🗡️", color: 0xdc2626, hairColor: 0xef4444,
+        hp: 95, speed: 9.2, cdr: 0.1, magnet: 3.6, crit: 0.28, closeBonus: 1.1, healOnKill: 3,
+        skillName: "幫我撐十秒", skillCd: 7,
+        desc: "高暴擊28%、擊殺回血，[E] 煙霧隱身幫撐十秒"
+      }
+    };
+
+    const WEAPONS = {
+      arrows: { id: "arrows", name: "星爆氣流連射", icon: "⚡", color: "#38bdf8", desc: "十六連擊光束連射，升等解鎖多重連發與穿透", baseCd: 0.55 },
+      blades: { id: "blades", name: "場外板務大水桶", icon: "🪣", color: "#f59e0b", desc: "巨型水桶重刃環繞切割並格擋彈幕，升等加數量", baseCd: 0.1 },
+      missiles: { id: "missiles", name: "魔法小卡飛彈", icon: "💳", color: "#c084fc", desc: "自動追蹤課金飛彈，升等增加連鎖彈射與分裂", baseCd: 0.95 },
+      meteor: { id: "meteor", name: "炎上吃瓜隕石", icon: "🔥", color: "#fb7185", desc: "預警標記後砸下炎上隕石，升等增加燃燒地面", baseCd: 2.2 },
+      lightning: { id: "lightning", name: "引戰雷霆閃電鏈", icon: "🌩️", color: "#facc15", desc: "瞬間劈下引戰閃電造成麻痺，升等形成電弧連線", baseCd: 1.4 }
+    };
+
+    const STICKERS = [
+      { id: "c8763", label: "C8763", svg: `<svg viewBox="0 0 24 24" class="w-4 h-4"><rect x="3" y="3" width="18" height="18" rx="3" fill="#0284c7"/><path d="M7 17L17 7M7 7l10 10" stroke="#38bdf8" stroke-width="2.5"/></svg>` },
+      { id: "ka", label: "卡等後續", svg: `<svg viewBox="0 0 24 24" class="w-4 h-4"><rect x="3" y="3" width="18" height="18" rx="3" fill="#059669"/><text x="12" y="16" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">卡</text></svg>` },
+      { id: "brave", label: "你很勇喔", svg: `<svg viewBox="0 0 24 24" class="w-4 h-4"><rect x="3" y="3" width="18" height="18" rx="3" fill="#f43f5e"/><rect x="7" y="8" width="3" height="3" fill="#fff"/><rect x="14" y="8" width="3" height="3" fill="#fff"/><path d="M7 15h10v2H7z" fill="#fff"/></svg>` },
+      { id: "mumi", label: "姆咪心動動", svg: `<svg viewBox="0 0 24 24" class="w-4 h-4"><rect x="3" y="3" width="18" height="18" rx="3" fill="#ec4899"/><circle cx="9" cy="10" r="2" fill="#fff"/><circle cx="15" cy="10" r="2" fill="#fff"/><path d="M8 15c2 2 6 2 8 0" stroke="#fff" stroke-width="2" fill="none"/></svg>` },
+      { id: "gp", label: "給過GP", svg: `<svg viewBox="0 0 24 24" class="w-4 h-4"><rect x="3" y="3" width="18" height="18" rx="3" fill="#d97706"/><text x="12" y="16" text-anchor="middle" fill="#fff" font-size="10" font-weight="900">GP</text></svg>` },
+      { id: "bucket", label: "水桶警告", svg: `<svg viewBox="0 0 24 24" class="w-4 h-4"><rect x="3" y="3" width="18" height="18" rx="3" fill="#7e22ce"/><rect x="7" y="8" width="10" height="10" fill="#cbd5e1"/><rect x="6" y="7" width="12" height="2" fill="#f8fafc"/></svg>` }
+    ];
+
+    // =========================================================================
+    // 3. STATE & SOUND SYNTHESIZER
+    // =========================================================================
+    const state = {
+      uid: null,
+      deviceId: (() => {
+        try {
+          let id = localStorage.getItem("baha_device_id");
+          if (!id) {
+            id = "dev-" + Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36);
+            localStorage.setItem("baha_device_id", id);
+          }
+          return id;
+        } catch (_) {
+          return "dev-" + Math.random().toString(36).slice(2, 10);
+        }
+      })(),
+      isOnline: false,
+      isAnonymous: true,
+      nickname: (() => {
+        const bahaNames = [
+          "場外勇者", "姆咪星人", "巴哈肥宅", "星爆氣流斬", "油王大課長",
+          "魔法小卡", "水桶常客", "紅包乞丐", "C8763", "廢文大師",
+          "電競鍵盤俠", "賢者模式", "老婆在螢幕裡", "非洲酋長", "歐皇附體",
+          "場外預言家", "GP發射器", "巴幣富翁", "桐人本尊", "深夜宵夜文"
+        ];
+        return bahaNames[Math.floor(Math.random() * bahaNames.length)] + "#" + Math.floor(100 + Math.random() * 9900);
+      })(),
+      totalScore: 0,
+      selectedMode: "coop",
+      selectedBiome: "grassland",
+      selectedClass: "warrior",
+      selectedWeapon: "arrows",
+      seed: "BAHA-OFFTOPIC-WORLD",
+      roomId: "COOP-01",
+      isSoloSession: false,
+      inRoomLobby: false,
+      myReady: false,
+      muted: false,
+      inGame: false,
+      lobbyPanelsHidden: window.innerWidth < 1024,
+      onlinePlayersExpanded: false,
+      sceneReady: false,
+      authReady: false,
+      lobbyPlayersList: [],
+      inviteRoomContext: null,
+      pendingInvite: null
+    };
+
+    let audioCtx = null;
+    function playSfx(type) {
+      if (state.muted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "jump") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.12);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now); osc.stop(now + 0.12);
+        } else if (type === "shoot") {
+          osc.type = "square";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(180, now + 0.08);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now); osc.stop(now + 0.08);
+        } else if (type === "hit") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(80, now + 0.07);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.start(now); osc.stop(now + 0.07);
+        } else if (type === "xp") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(760, now);
+          osc.frequency.exponentialRampToValueAtTime(1180, now + 0.09);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.start(now); osc.stop(now + 0.09);
+        } else if (type === "levelup") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(554, now + 0.08);
+          osc.frequency.setValueAtTime(659, now + 0.16);
+          osc.frequency.setValueAtTime(880, now + 0.24);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.start(now); osc.stop(now + 0.4);
+        } else if (type === "boom") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(35, now + 0.28);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.start(now); osc.stop(now + 0.28);
+        } else if (type === "skill") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(300, now);
+          osc.frequency.exponentialRampToValueAtTime(900, now + 0.18);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now); osc.stop(now + 0.18);
+        }
+      } catch (_) {}
+    }
+
+    function showToast(msg, type = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const colors = type === "error" ? "bg-rose-900/95 border-rose-500 text-rose-100"
+        : type === "success" ? "bg-emerald-900/95 border-emerald-500 text-emerald-100"
+        : "bg-slate-900/95 border-cyan-500 text-cyan-100";
+      el.className = `${colors} border px-3.5 py-2 rounded-xl text-sm font-bold shadow-xl transition-opacity duration-300`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 300); }, 2800);
+    }
+
+    // =========================================================================
+    // 4. LOBBY UI RENDERING & BINDINGS
+    // =========================================================================
+    function renderLobbySelections() {
+      const classList = document.getElementById("class-list");
+      classList.innerHTML = "";
+      Object.values(CLASSES).forEach(cls => {
+        const btn = document.createElement("button");
+        btn.className = `class-opt voxel-card rounded-lg p-2.5 text-left ${state.selectedClass === cls.id ? "voxel-selected" : ""}`;
+        btn.dataset.classId = cls.id;
+        btn.innerHTML = `
+          <div class="flex items-center gap-1.5 font-bold text-white text-xs sm:text-sm">
+            <span>${cls.icon}</span><span>${cls.name}</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-0.5 leading-snug">${cls.desc}</p>
+        `;
+        btn.addEventListener("click", () => {
+          state.selectedClass = cls.id;
+          const c = CLASSES[cls.id];
+          worldState.player.maxHp = c.hp;
+          worldState.player.hp = c.hp;
+          renderLobbySelections();
+          rebuildPlayerCharacter();
+        });
+        classList.appendChild(btn);
+      });
+
+      const sumEl = document.getElementById("combat-settings-summary");
+      if (sumEl) {
+        const cls = CLASSES[state.selectedClass];
+        const wp = WEAPONS[state.selectedWeapon];
+        sumEl.textContent = `${cls.icon} ${cls.name} ・ ${wp.icon} ${wp.name}`;
+      }
+
+      const weaponList = document.getElementById("weapon-list");
+      weaponList.innerHTML = "";
+      Object.values(WEAPONS).forEach(wp => {
+        const btn = document.createElement("button");
+        btn.className = `weapon-opt voxel-card rounded-lg p-2 text-left ${state.selectedWeapon === wp.id ? "voxel-selected" : ""}`;
+        btn.dataset.weaponId = wp.id;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-xs sm:text-sm">${wp.icon} ${wp.name}</span>
+            <span class="w-3 h-3 rounded-sm" style="background:${wp.color}"></span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-0.5">${wp.desc}</p>
+        `;
+        btn.addEventListener("click", () => {
+          state.selectedWeapon = wp.id;
+          renderLobbySelections();
+        });
+        weaponList.appendChild(btn);
+      });
+    }
+
+    function initLobbyControls() {
+      document.getElementById("nickname-input").value = state.nickname;
+
+      const BIOME_ORDER = [
+        { id: "grassland", label: "🌿 ACG草原" },
+        { id: "forest", label: "🌲 臭矮人森林" },
+        { id: "wasteland", label: "🏜️ 荒野之息" }
+      ];
+      const cycleBiome = (dir) => {
+        const curIdx = Math.max(0, BIOME_ORDER.findIndex(b => b.id === state.selectedBiome));
+        const next = BIOME_ORDER[(curIdx + dir + BIOME_ORDER.length) % BIOME_ORDER.length];
+        state.selectedBiome = next.id;
+        document.getElementById("biome-current-btn").textContent = next.label;
+        rebuildWorldEnvironment();
+      };
+      document.getElementById("biome-prev-btn").addEventListener("click", () => cycleBiome(-1));
+      document.getElementById("biome-next-btn").addEventListener("click", () => cycleBiome(1));
+      document.getElementById("biome-current-btn").addEventListener("click", () => cycleBiome(1));
+
+      document.getElementById("save-name-btn").addEventListener("click", async () => {
+        const val = document.getElementById("nickname-input").value.trim();
+        if (!val) return;
+        state.nickname = val;
+        rebuildPlayerCharacter();
+        await syncUserProfile();
+        await updateLobbyPresence("大廳");
+        showToast("暱稱已更新！", "success");
+      });
+
+      const applyLobbyPanelsVisibility = () => {
+        document.getElementById("lobby-panels").classList.toggle("hidden", state.lobbyPanelsHidden);
+        document.getElementById("toggle-lobby-panels-btn").textContent = state.lobbyPanelsHidden ? "📋 展開面板" : "📋 收起面板";
+      };
+      applyLobbyPanelsVisibility();
+      document.getElementById("toggle-lobby-panels-btn").addEventListener("click", () => {
+        state.lobbyPanelsHidden = !state.lobbyPanelsHidden;
+        applyLobbyPanelsVisibility();
+      });
+
+      const toggleMute = () => {
+        state.muted = !state.muted;
+        document.getElementById("lobby-mute-btn").textContent = state.muted ? "🔇 靜音" : "🔊 音效開";
+        document.getElementById("game-mute-btn").textContent = state.muted ? "🔇" : "🔊";
+      };
+      document.getElementById("lobby-mute-btn").addEventListener("click", toggleMute);
+      document.getElementById("game-mute-btn").addEventListener("click", toggleMute);
+
+      const stickerBar = document.getElementById("sticker-bar");
+      STICKERS.forEach(st => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "voxel-btn flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2 py-1 rounded-lg text-xs font-bold text-slate-200";
+        btn.innerHTML = `${st.svg}<span>${st.label}</span>`;
+        btn.addEventListener("click", () => sendChatMessage("", st.id));
+        stickerBar.appendChild(btn);
+      });
+
+      document.getElementById("chat-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = document.getElementById("chat-input");
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = "";
+        sendChatMessage(text, null);
+      });
+
+      document.getElementById("google-link-btn").addEventListener("click", handleGoogleLink);
+      document.getElementById("solo-start-btn").addEventListener("click", () => {
+        state.isSoloSession = true;
+        state.selectedMode = "coop";
+        state.roomId = "SOLO-" + (state.uid || "LOCAL");
+        startGame();
+      });
+      // Swipeable bottom mode switcher (單人牌位模式 <-> 多人模式)
+      const modeTrack = document.getElementById("mode-swipe-track");
+      const dot0 = document.getElementById("mode-dot-0");
+      const dot1 = document.getElementById("mode-dot-1");
+      const updateModeDots = () => {
+        const idx = modeTrack.scrollLeft > modeTrack.clientWidth * 0.4 ? 1 : 0;
+        dot0.className = idx === 0 ? "w-2.5 h-2 rounded-full bg-amber-400 transition-all" : "w-2 h-2 rounded-full bg-slate-600 transition-all";
+        dot1.className = idx === 1 ? "w-2.5 h-2 rounded-full bg-cyan-400 transition-all" : "w-2 h-2 rounded-full bg-slate-600 transition-all";
+      };
+      modeTrack.addEventListener("scroll", updateModeDots, { passive: true });
+      document.getElementById("mode-prev-btn").addEventListener("click", () => {
+        modeTrack.scrollTo({ left: 0, behavior: "smooth" });
+      });
+      document.getElementById("mode-next-btn").addEventListener("click", () => {
+        modeTrack.scrollTo({ left: modeTrack.scrollWidth, behavior: "smooth" });
+      });
+
+      // Allow mouse drag-to-swipe on desktop while preserving click
+      let trackDrag = { active: false, moved: false, startX: 0, startScroll: 0 };
+      modeTrack.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "mouse") return;
+        trackDrag = { active: true, moved: false, startX: e.clientX, startScroll: modeTrack.scrollLeft };
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!trackDrag.active) return;
+        const dx = e.clientX - trackDrag.startX;
+        if (Math.abs(dx) > 6) trackDrag.moved = true;
+        if (trackDrag.moved) modeTrack.scrollLeft = trackDrag.startScroll - dx;
+      });
+      window.addEventListener("pointerup", () => {
+        if (!trackDrag.active) return;
+        const wasMoved = trackDrag.moved;
+        trackDrag.active = false;
+        if (wasMoved) {
+          const target = modeTrack.scrollLeft > modeTrack.clientWidth * 0.35 ? modeTrack.scrollWidth : 0;
+          modeTrack.scrollTo({ left: target, behavior: "smooth" });
+        }
+      });
+
+      document.getElementById("open-multiplayer-btn").addEventListener("click", (e) => {
+        if (trackDrag.moved) { e.preventDefault(); return; }
+        document.getElementById("multiplayer-modal").classList.remove("hidden");
+      });
+      document.getElementById("close-multiplayer-btn").addEventListener("click", () => {
+        document.getElementById("multiplayer-modal").classList.add("hidden");
+      });
+
+      // Draggable & Collapsible Leaderboard Window (wider when expanded)
+      let lbExpanded = false;
+      const lbBox = document.getElementById("leaderboard-box");
+      const lbHeader = document.getElementById("leaderboard-header");
+      const lbList = document.getElementById("leaderboard-list");
+      const lbIcon = document.getElementById("leaderboard-toggle-icon");
+      let lbDrag = { active: false, moved: false, startX: 0, startY: 0, origLeft: 0, origTop: 0 };
+
+      lbHeader.addEventListener("pointerdown", (e) => {
+        const rect = lbBox.getBoundingClientRect();
+        lbDrag = { active: true, moved: false, startX: e.clientX, startY: e.clientY, origLeft: rect.left, origTop: rect.top };
+        lbHeader.setPointerCapture(e.pointerId);
+      });
+      lbHeader.addEventListener("pointermove", (e) => {
+        if (!lbDrag.active) return;
+        const dx = e.clientX - lbDrag.startX;
+        const dy = e.clientY - lbDrag.startY;
+        if (Math.hypot(dx, dy) > 5) lbDrag.moved = true;
+        if (lbDrag.moved) {
+          const maxL = Math.max(8, window.innerWidth - lbBox.offsetWidth - 8);
+          const maxT = Math.max(8, window.innerHeight - lbBox.offsetHeight - 8);
+          lbBox.style.left = `${Math.max(8, Math.min(maxL, lbDrag.origLeft + dx))}px`;
+          lbBox.style.top = `${Math.max(8, Math.min(maxT, lbDrag.origTop + dy))}px`;
+        }
+      });
+      const finishLbDrag = () => {
+        if (!lbDrag.active) return;
+        const wasMoved = lbDrag.moved;
+        lbDrag.active = false;
+        if (!wasMoved) {
+          lbExpanded = !lbExpanded;
+          lbList.classList.toggle("hidden", !lbExpanded);
+          lbList.classList.toggle("flex", lbExpanded);
+          lbIcon.textContent = lbExpanded ? "▴" : "▾";
+          lbBox.classList.toggle("w-52", !lbExpanded);
+          lbBox.classList.toggle("sm:w-56", !lbExpanded);
+          lbBox.classList.toggle("w-72", lbExpanded);
+          lbBox.classList.toggle("sm:w-80", lbExpanded);
+          if (lbBox.style.left) {
+            const curL = parseFloat(lbBox.style.left) || 12;
+            const maxL = Math.max(8, window.innerWidth - lbBox.offsetWidth - 8);
+            if (curL > maxL) lbBox.style.left = `${maxL}px`;
+          }
+        }
+      };
+      lbHeader.addEventListener("pointerup", finishLbDrag);
+      lbHeader.addEventListener("pointercancel", finishLbDrag);
+
+      document.getElementById("open-combat-settings-btn").addEventListener("click", () => {
+        document.getElementById("combat-settings-modal").classList.remove("hidden");
+      });
+      document.getElementById("close-combat-settings-btn").addEventListener("click", () => {
+        document.getElementById("combat-settings-modal").classList.add("hidden");
+      });
+      // Draggable & Collapsible Online Players Window
+      const opBox = document.getElementById("online-players-box");
+      const opHeader = document.getElementById("online-players-header");
+      const opList = document.getElementById("players-list");
+      const opIcon = document.getElementById("online-toggle-icon");
+      let opDrag = { active: false, moved: false, startX: 0, startY: 0, origLeft: 0, origTop: 0 };
+
+      opHeader.addEventListener("pointerdown", (e) => {
+        const rect = opBox.getBoundingClientRect();
+        opDrag = { active: true, moved: false, startX: e.clientX, startY: e.clientY, origLeft: rect.left, origTop: rect.top };
+        opHeader.setPointerCapture(e.pointerId);
+      });
+      opHeader.addEventListener("pointermove", (e) => {
+        if (!opDrag.active) return;
+        const dx = e.clientX - opDrag.startX;
+        const dy = e.clientY - opDrag.startY;
+        if (Math.hypot(dx, dy) > 5) opDrag.moved = true;
+        if (opDrag.moved) {
+          const maxL = Math.max(8, window.innerWidth - opBox.offsetWidth - 8);
+          const maxT = Math.max(8, window.innerHeight - opBox.offsetHeight - 8);
+          const nl = Math.max(8, Math.min(maxL, opDrag.origLeft + dx));
+          const nt = Math.max(8, Math.min(maxT, opDrag.origTop + dy));
+          opBox.style.left = `${nl}px`;
+          opBox.style.top = `${nt}px`;
+          opBox.style.right = "auto";
+        }
+      });
+      const finishOpDrag = () => {
+        if (!opDrag.active) return;
+        const wasMoved = opDrag.moved;
+        opDrag.active = false;
+        if (!wasMoved) {
+          state.onlinePlayersExpanded = !state.onlinePlayersExpanded;
+          opList.classList.toggle("hidden", !state.onlinePlayersExpanded);
+          opList.classList.toggle("flex", state.onlinePlayersExpanded);
+          opIcon.textContent = state.onlinePlayersExpanded ? "▴" : "▾";
+        }
+      };
+      opHeader.addEventListener("pointerup", finishOpDrag);
+      opHeader.addEventListener("pointercancel", finishOpDrag);
+
+      document.getElementById("rl-invite-btn").addEventListener("click", () => {
+        openInviteModal({
+          roomId: state.roomId,
+          mode: state.selectedMode,
+          biome: state.selectedBiome
+        });
+      });
+      document.getElementById("close-invite-modal-btn").addEventListener("click", () => {
+        document.getElementById("invite-modal").classList.add("hidden");
+      });
+      document.getElementById("invite-accept-btn").addEventListener("click", () => {
+        const inv = state.pendingInvite;
+        document.getElementById("invite-banner").classList.add("hidden");
+        state.pendingInvite = null;
+        if (state.isOnline && state.uid) {
+          set(ref(db, `lobby/invites/${state.uid}`), null).catch(() => {});
+        }
+        if (inv && inv.roomId) {
+          joinExistingRoom({ roomId: inv.roomId, mode: inv.mode || "coop", biome: inv.biome || "grassland" });
+        }
+      });
+      document.getElementById("invite-decline-btn").addEventListener("click", () => {
+        document.getElementById("invite-banner").classList.add("hidden");
+        state.pendingInvite = null;
+        if (state.isOnline && state.uid) {
+          set(ref(db, `lobby/invites/${state.uid}`), null).catch(() => {});
+        }
+      });
+      document.getElementById("create-room-btn").addEventListener("click", () => createRoomAndOpenWaiting());
+      document.getElementById("rl-leave-btn").addEventListener("click", () => leaveRoomLobby());
+      document.getElementById("rl-ready-btn").addEventListener("click", () => toggleMyReady());
+      document.getElementById("rl-start-btn").addEventListener("click", () => hostStartRoomMatch());
+      document.getElementById("exit-game-btn").addEventListener("click", () => exitGameToLobby());
+      document.getElementById("res-lobby-btn").addEventListener("click", () => exitGameToLobby());
+      document.getElementById("res-retry-btn").addEventListener("click", () => {
+        document.getElementById("gameover-modal").classList.add("hidden");
+        startGame();
+      });
+    }
+
+    function updateProfileUI() {
+      const rank = getRankByScore(state.totalScore);
+      const badge = document.getElementById("my-rank-badge");
+      badge.textContent = rank.name;
+      badge.className = `text-sm font-bold px-2 py-0.5 rounded border ${rank.color}`;
+      document.getElementById("my-score-text").textContent = `${state.totalScore} 分`;
+      document.getElementById("nickname-input").value = state.nickname;
+
+      const gBtn = document.getElementById("google-link-btn");
+      const gLabel = document.getElementById("google-link-label");
+      if (!state.isAnonymous) {
+        gLabel.textContent = "已綁定 Google";
+        gBtn.classList.add("opacity-80");
+      } else {
+        gLabel.textContent = "綁定 Google 帳號";
+        gBtn.classList.remove("opacity-80");
+      }
+    }
+
+    // =========================================================================
+    // 5. FIREBASE AUTH, BEFOREUNLOAD CLEANUP & ROOM WAITING LOBBY
+    // =========================================================================
+    let roomMetaUnsub = null;
+
+    // Only delete player when ACTUALLY closing the webpage (beforeunload + onDisconnect)
+    function cleanupPresenceOnClose() {
+      if (!state.isOnline || !state.uid) return;
+      try { set(ref(db, `lobby/players/${state.uid}`), null); } catch (_) {}
+      try { set(ref(db, `rooms/${state.roomId}/players/${state.uid}`), null); } catch (_) {}
+      if (state.inRoomLobby) {
+        try { set(ref(db, `rooms_meta/${state.roomId}/members/${state.uid}`), null); } catch (_) {}
+      }
+      try {
+        const base = firebaseConfig.databaseURL;
+        fetch(`${base}/lobby/players/${state.uid}.json`, { method: "DELETE", keepalive: true }).catch(() => {});
+        fetch(`${base}/rooms/${state.roomId}/players/${state.uid}.json`, { method: "DELETE", keepalive: true }).catch(() => {});
+        if (state.inRoomLobby) {
+          fetch(`${base}/rooms_meta/${state.roomId}/members/${state.uid}.json`, { method: "DELETE", keepalive: true }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    window.addEventListener("beforeunload", cleanupPresenceOnClose);
+    window.addEventListener("pagehide", cleanupPresenceOnClose);
+
+    async function syncUserProfile() {
+      if (!state.isOnline || !state.uid) return;
+      const rank = getRankByScore(state.totalScore);
+      try {
+        await update(ref(db, `users/${state.uid}`), {
+          nickname: state.nickname,
+          totalScore: state.totalScore,
+          rank: rank.name,
+          isAnonymous: state.isAnonymous,
+          updatedAt: serverTimestamp()
+        });
+      } catch (_) {}
+    }
+
+    async function updateLobbyPresence(statusText) {
+      if (!state.isOnline || !state.uid) return;
+      const rank = getRankByScore(state.totalScore);
+      const p = worldState.player;
+      const pRef = ref(db, `lobby/players/${state.uid}`);
+      try {
+        onDisconnect(pRef).remove();
+        await set(pRef, {
+          uid: state.uid,
+          deviceId: state.deviceId,
+          nickname: state.nickname,
+          rank: rank.name,
+          status: statusText,
+          classId: state.selectedClass,
+          level: p.level,
+          x: Number(p.x.toFixed(2)),
+          y: Number(p.y.toFixed(2)),
+          z: Number(p.z.toFixed(2)),
+          facing: Number(p.facing.toFixed(2)),
+          grounded: p.grounded,
+          hp: Math.round(p.hp),
+          maxHp: p.maxHp,
+          lastSeen: Date.now()
+        });
+      } catch (_) {}
+    }
+
+    async function loadOrInitUserProfile(user) {
+      state.uid = user.uid;
+      state.isAnonymous = user.isAnonymous;
+      try {
+        const snap = await get(ref(db, `users/${user.uid}`));
+        if (snap.exists()) {
+          const data = snap.val();
+          state.nickname = data.nickname || user.displayName || state.nickname;
+          state.totalScore = Number(data.totalScore || 0);
+        } else {
+          if (user.displayName) state.nickname = user.displayName;
+          await syncUserProfile();
+        }
+      } catch (_) {}
+      updateProfileUI();
+      state.authReady = true;
+      maybeRevealLobbyCharacters();
+      await updateLobbyPresence(state.inGame ? "對戰中" : "大廳");
+    }
+
+    async function handleGoogleLink() {
+      if (!state.isOnline || !auth.currentUser) {
+        showToast("目前為離線模擬模式，無法綁定 Google", "error");
+        return;
+      }
+      if (!auth.currentUser.isAnonymous) {
+        showToast("此帳號已綁定 Google！", "info");
+        return;
+      }
+      const provider = new GoogleAuthProvider();
+      const anonUid = auth.currentUser.uid;
+      const anonScore = state.totalScore;
+      const anonName = state.nickname;
+
+      try {
+        const result = await linkWithPopup(auth.currentUser, provider);
+        state.isAnonymous = false;
+        if (result.user.displayName && anonName.startsWith("體素旅人")) {
+          state.nickname = result.user.displayName;
+        }
+        await syncUserProfile();
+        await updateLobbyPresence("大廳");
+        updateProfileUI();
+        rebuildPlayerCharacter();
+        showToast("Google 帳號綁定成功！已保留目前牌位與積分。", "success");
+      } catch (err) {
+        if (err.code === "auth/credential-already-in-use") {
+          try {
+            const cred = GoogleAuthProvider.credentialFromError(err);
+            try { await set(ref(db, `lobby/players/${anonUid}`), null); } catch (_) {}
+            if (worldState.lobbyAvatars[anonUid]) {
+              scene.remove(worldState.lobbyAvatars[anonUid].rig.root);
+              delete worldState.lobbyAvatars[anonUid];
+            }
+            const userCred = await signInWithCredential(auth, cred);
+            const gUser = userCred.user;
+            const gSnap = await get(ref(db, `users/${gUser.uid}`));
+            const existingScore = gSnap.exists() ? Number(gSnap.val().totalScore || 0) : 0;
+            state.totalScore = Math.max(existingScore, anonScore);
+            state.nickname = (gSnap.exists() && gSnap.val().nickname) || gUser.displayName || anonName;
+            state.uid = gUser.uid;
+            state.isAnonymous = false;
+            await syncUserProfile();
+            await updateLobbyPresence("大廳");
+            updateProfileUI();
+            rebuildPlayerCharacter();
+            showToast(`已登入既有 Google 帳號並繼承最高牌位 (${getRankByScore(state.totalScore).name})！`, "success");
+          } catch (mergeErr) {
+            showToast("合併帳號失敗：" + mergeErr.message, "error");
+          }
+        } else if (err.code !== "auth/popup-closed-by-user") {
+          showToast("綁定失敗：" + err.message, "error");
+        }
+      }
+    }
+
+    async function sendChatMessage(text, stickerId) {
+      const msgObj = {
+        uid: state.uid || "local",
+        nickname: state.nickname,
+        rank: getRankByScore(state.totalScore).name,
+        text: text || "",
+        sticker: stickerId || null,
+        ts: Date.now()
+      };
+      if (state.isOnline) {
+        try { await push(ref(db, "lobby/chat"), msgObj); } catch (_) { showToast("訊息發送失敗", "error"); }
+      } else {
+        appendLocalChat(msgObj);
+      }
+    }
+
+    function renderChatList(messages) {
+      const box = document.getElementById("chat-messages");
+      box.innerHTML = "";
+      messages.forEach(m => {
+        const row = document.createElement("div");
+        row.className = "flex items-start gap-1.5 break-words";
+        const rankSpan = `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-xs font-bold shrink-0">${escapeHtml(m.rank || "蔡B巴")}</span>`;
+        const nameSpan = `<span class="font-bold text-cyan-300 shrink-0">${escapeHtml(m.nickname || "玩家")}:</span>`;
+        let bodyHtml = "";
+        if (m.sticker) {
+          const st = STICKERS.find(s => s.id === m.sticker);
+          if (st) {
+            bodyHtml = `<span class="inline-flex items-center gap-1 bg-slate-800/90 border border-slate-700 px-2 py-0.5 rounded-md font-bold text-white">${st.svg} ${st.label}</span>`;
+          }
+        } else {
+          bodyHtml = `<span class="text-slate-200">${escapeHtml(m.text)}</span>`;
+        }
+        row.innerHTML = `${rankSpan} ${nameSpan} ${bodyHtml}`;
+        box.appendChild(row);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    const localChatBuffer = [
+      { nickname: "系統提示", rank: "傳說中的巴友", text: "開設或加入多人房間後，全員準備就緒即可由房主啟動對戰！", sticker: null }
+    ];
+    function appendLocalChat(msg) {
+      localChatBuffer.push(msg);
+      if (localChatBuffer.length > 50) localChatBuffer.shift();
+      renderChatList(localChatBuffer);
+      try {
+        const rawLb = localStorage.getItem("baha_solo_lb");
+        if (rawLb) renderSoloLeaderboard(JSON.parse(rawLb));
+      } catch (_) {}
+    }
+
+    function renderSoloLeaderboard(entries) {
+      const box = document.getElementById("leaderboard-list");
+      if (!box) return;
+      const sorted = (entries || [])
+        .filter(e => e && typeof e.survivalTime === "number")
+        .sort((a, b) => b.survivalTime - a.survivalTime)
+        .slice(0, 10);
+      if (sorted.length === 0) {
+        box.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">尚無單人牌位紀錄，快去挑戰吧！</div>`;
+        return;
+      }
+      box.innerHTML = "";
+      sorted.forEach((e, idx) => {
+        const mins = String(Math.floor(e.survivalTime / 60)).padStart(2, "0");
+        const secs = String(Math.floor(e.survivalTime % 60)).padStart(2, "0");
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5 gap-2";
+        row.innerHTML = `
+          <div class="flex items-center gap-1.5 truncate">
+            <span class="font-black text-amber-300 w-6 shrink-0">${medal}</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-200 text-[10px] font-bold shrink-0">${escapeHtml(e.rank || "蔡B巴")}</span>
+            <span class="font-bold text-white truncate">${escapeHtml(e.nickname || "巴友")}</span>
+          </div>
+          <span class="font-mono font-black text-emerald-300 shrink-0">${mins}:${secs}</span>
+        `;
+        box.appendChild(row);
+      });
+    }
+
+    function saveLocalSoloLeaderboard(entry) {
+      try {
+        const raw = localStorage.getItem("baha_solo_lb");
+        const list = raw ? JSON.parse(raw) : [];
+        const existingIdx = list.findIndex(x => x.uid === entry.uid);
+        if (existingIdx >= 0) {
+          if (entry.survivalTime > list[existingIdx].survivalTime) list[existingIdx] = entry;
+        } else {
+          list.push(entry);
+        }
+        localStorage.setItem("baha_solo_lb", JSON.stringify(list));
+        renderSoloLeaderboard(list);
+      } catch (_) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[s]));
+    }
+
+    // ROOM WAITING LOBBY LOGIC
+    async function createRoomAndOpenWaiting() {
+      state.isSoloSession = false;
+      const inputEl = document.getElementById("room-name-input");
+      const rawName = inputEl ? inputEl.value.trim() : "";
+      const displayRoomName = rawName || ("場外團-" + Math.floor(100 + Math.random() * 900));
+      const safeRoomId = displayRoomName.replace(/[.#$\[\]/\s]/g, "_") + "_" + Math.floor(100 + Math.random() * 900);
+      state.roomId = safeRoomId;
+      state.myReady = true;
+
+      if (state.isOnline) {
+        const metaRef = ref(db, `rooms_meta/${safeRoomId}`);
+        await set(metaRef, {
+          roomId: safeRoomId,
+          roomName: displayRoomName,
+          hostUid: state.uid,
+          hostName: state.nickname,
+          mode: "coop",
+          biome: state.selectedBiome,
+          started: false,
+          updatedAt: Date.now()
+        });
+        onDisconnect(metaRef).remove();
+      }
+      openRoomWaitingLobby(safeRoomId);
+    }
+
+    async function joinExistingRoom(roomData) {
+      state.isSoloSession = false;
+      state.roomId = roomData.roomId;
+      state.selectedMode = roomData.mode || "coop";
+      state.selectedBiome = roomData.biome || "grassland";
+      state.myReady = false;
+      rebuildWorldEnvironment();
+      openRoomWaitingLobby(roomData.roomId);
+    }
+
+    function openRoomWaitingLobby(roomId) {
+      state.inRoomLobby = true;
+      document.getElementById("multiplayer-modal").classList.add("hidden");
+      document.getElementById("room-lobby-modal").classList.remove("hidden");
+
+      if (!state.isOnline) {
+        document.getElementById("rl-title").textContent = `房間：${roomId}`;
+        document.getElementById("rl-subtitle").textContent = `${state.selectedMode === "royale" ? "⚔️ 方塊大亂鬥" : "🤝 共鬥模式"} · 離線模式`;
+        document.getElementById("rl-members-list").innerHTML = `
+          <div class="flex items-center justify-between bg-slate-800/70 rounded-lg px-3 py-2 text-sm">
+            <span class="font-bold text-cyan-300">👑 ${escapeHtml(state.nickname)} (房主)</span>
+            <span class="text-emerald-400 font-bold">✅ 已準備</span>
+          </div>`;
+        const startBtn = document.getElementById("rl-start-btn");
+        startBtn.classList.remove("hidden");
+        startBtn.disabled = false;
+        return;
+      }
+
+      const memberRef = ref(db, `rooms_meta/${roomId}/members/${state.uid}`);
+      set(memberRef, {
+        uid: state.uid,
+        nickname: state.nickname,
+        rank: getRankByScore(state.totalScore).name,
+        classId: state.selectedClass,
+        ready: state.myReady
+      });
+      onDisconnect(memberRef).remove();
+
+      if (roomMetaUnsub) roomMetaUnsub();
+      roomMetaUnsub = onValue(ref(db, `rooms_meta/${roomId}`), (snap) => {
+        if (!state.inRoomLobby) return;
+        const r = snap.val();
+        if (!r) {
+          leaveRoomLobby(true);
+          showToast("房間已關閉", "info");
+          return;
+        }
+        const members = r.members || {};
+        // Check if kicked
+        if (!members[state.uid]) {
+          leaveRoomLobby(true);
+          showToast("你已被房主移出房間", "error");
+          return;
+        }
+
+        const isHost = r.hostUid === state.uid;
+        const modeTxt = r.mode === "royale" ? "⚔️ 方塊大亂鬥" : "🤝 共鬥模式";
+        const biomeTxt = r.biome === "forest" ? "🌲 臭矮人森林" : r.biome === "wasteland" ? "🏜️ 荒野之息" : "🌿 ACG草原";
+        document.getElementById("rl-title").textContent = `房間：${r.roomName || r.roomId}`;
+        document.getElementById("rl-subtitle").textContent = `${modeTxt} ・ ${biomeTxt} ・ ♾️ 迴圈地圖`;
+
+        const memberList = Object.values(members);
+        const allReady = memberList.length > 0 && memberList.every(m => m.ready);
+        const readyCount = memberList.filter(m => m.ready).length;
+        document.getElementById("rl-ready-summary").textContent = allReady
+          ? "✅ 全員已準備，房主可開始遊戲！"
+          : `準備進度：${readyCount} / ${memberList.length} 人`;
+
+        const box = document.getElementById("rl-members-list");
+        box.innerHTML = "";
+        memberList.forEach(m => {
+          const isMe = m.uid === state.uid;
+          const mIsHost = m.uid === r.hostUid;
+          const row = document.createElement("div");
+          row.className = "flex items-center justify-between bg-slate-800/75 border border-slate-700 rounded-lg px-3 py-2 text-sm gap-2";
+
+          const left = document.createElement("div");
+          left.className = "flex items-center gap-1.5 truncate";
+          left.innerHTML = `
+            ${mIsHost ? '<span class="text-amber-300" title="房主">👑</span>' : ''}
+            <span class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 text-xs font-bold">${escapeHtml(m.rank || "蔡B巴")}</span>
+            <span class="font-bold ${isMe ? "text-cyan-300" : "text-white"} truncate">${escapeHtml(m.nickname)}${isMe ? " (你)" : ""}</span>
+          `;
+
+          const right = document.createElement("div");
+          right.className = "flex items-center gap-1.5 shrink-0";
+          const readyTag = `<span class="text-xs font-bold ${m.ready ? "text-emerald-400" : "text-amber-400"}">${m.ready ? "✅ 已準備" : "⏳ 未準備"}</span>`;
+          right.innerHTML = readyTag;
+
+          if (isHost && !isMe) {
+            const transferBtn = document.createElement("button");
+            transferBtn.className = "text-[11px] bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 border border-amber-500/40 px-2 py-1 rounded font-bold";
+            transferBtn.textContent = "轉移房主";
+            transferBtn.addEventListener("click", () => {
+              update(ref(db, `rooms_meta/${roomId}`), { hostUid: m.uid, hostName: m.nickname });
+            });
+
+            const kickBtn = document.createElement("button");
+            kickBtn.className = "text-[11px] bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 border border-rose-500/40 px-2 py-1 rounded font-bold";
+            kickBtn.textContent = "踢出";
+            kickBtn.addEventListener("click", () => {
+              set(ref(db, `rooms_meta/${roomId}/members/${m.uid}`), null);
+            });
+            right.appendChild(transferBtn);
+            right.appendChild(kickBtn);
+          }
+
+          row.appendChild(left);
+          row.appendChild(right);
+          box.appendChild(row);
+        });
+
+        const readyBtn = document.getElementById("rl-ready-btn");
+        readyBtn.textContent = state.myReady ? "取消準備" : "✅ 準備就緒";
+        readyBtn.className = state.myReady
+          ? "voxel-btn flex-1 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-black text-sm"
+          : "voxel-btn flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm";
+
+        const rlInviteBtn = document.getElementById("rl-invite-btn");
+        if (rlInviteBtn) rlInviteBtn.classList.toggle("hidden", !isHost);
+
+        const startBtn = document.getElementById("rl-start-btn");
+        startBtn.classList.toggle("hidden", !isHost);
+        startBtn.disabled = !allReady;
+
+        // Auto-start when host sets started: true
+        if (r.started) {
+          state.inRoomLobby = false;
+          if (roomMetaUnsub) { roomMetaUnsub(); roomMetaUnsub = null; }
+          document.getElementById("room-lobby-modal").classList.add("hidden");
+          startGame();
+        }
+      });
+    }
+
+    function toggleMyReady() {
+      state.myReady = !state.myReady;
+      if (state.isOnline && state.inRoomLobby) {
+        update(ref(db, `rooms_meta/${state.roomId}/members/${state.uid}`), { ready: state.myReady });
+      }
+    }
+
+    async function hostStartRoomMatch() {
+      if (!state.isOnline) {
+        state.inRoomLobby = false;
+        document.getElementById("room-lobby-modal").classList.add("hidden");
+        startGame();
+        return;
+      }
+      await update(ref(db, `rooms_meta/${state.roomId}`), { started: true, updatedAt: Date.now() });
+    }
+
+    async function leaveRoomLobby(alreadyRemoved = false) {
+      const leavingRoomId = state.roomId;
+      state.inRoomLobby = false;
+      if (roomMetaUnsub) { roomMetaUnsub(); roomMetaUnsub = null; }
+      document.getElementById("room-lobby-modal").classList.add("hidden");
+      if (!alreadyRemoved && state.isOnline && state.uid && leavingRoomId) {
+        try {
+          await set(ref(db, `rooms_meta/${leavingRoomId}/members/${state.uid}`), null);
+          const snap = await get(ref(db, `rooms_meta/${leavingRoomId}`));
+          if (snap.exists()) {
+            const r = snap.val();
+            const remaining = Object.values(r.members || {}).filter(Boolean);
+            if (remaining.length === 0) {
+              await set(ref(db, `rooms_meta/${leavingRoomId}`), null);
+              await set(ref(db, `rooms/${leavingRoomId}`), null);
+            } else if (r.hostUid === state.uid) {
+              await update(ref(db, `rooms_meta/${leavingRoomId}`), {
+                hostUid: remaining[0].uid,
+                hostName: remaining[0].nickname || "房主"
+              });
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    let lobbySubsActive = false;
+    let presenceSweepTimer = null;
+    function subscribeLobbyStreams() {
+      if (lobbySubsActive) return;
+      lobbySubsActive = true;
+
+      // Periodic heartbeat + repeated cleanup of players no longer on the webpage
+      if (!presenceSweepTimer) {
+        presenceSweepTimer = setInterval(async () => {
+          if (!state.isOnline || !state.uid) return;
+          try {
+            await update(ref(db, `lobby/players/${state.uid}`), { lastSeen: Date.now() });
+            const snap = await get(ref(db, "lobby/players"));
+            if (snap.exists()) {
+              const now = Date.now();
+              const entries = Object.values(snap.val() || {});
+              for (const p of entries) {
+                if (!p || !p.uid || p.uid === state.uid) continue;
+                const staleByTime = !p.lastSeen || (now - p.lastSeen > 35000);
+                const sameDeviceGhost = p.deviceId && p.deviceId === state.deviceId;
+                if (staleByTime || sameDeviceGhost) {
+                  set(ref(db, `lobby/players/${p.uid}`), null).catch(() => {});
+                }
+              }
+            }
+          } catch (_) {}
+        }, 10000);
+      }
+
+      // Online Players (NO artificial timeout removal—only removed on actual beforeunload / onDisconnect!)
+      onValue(ref(db, "lobby/players"), (snap) => {
+        const listEl = document.getElementById("players-list");
+        const countEl = document.getElementById("online-count");
+        const val = snap.val() || {};
+        const currentUid = state.uid || auth?.currentUser?.uid;
+        const rawPlayers = Object.values(val).filter(p => p && p.uid);
+        const players = [];
+        rawPlayers.forEach(p => {
+          const isStale = !p.lastSeen || (Date.now() - p.lastSeen > 35000);
+          if (p.uid !== currentUid && ((p.deviceId && p.deviceId === state.deviceId) || isStale)) {
+            // Delete ghost or offline player no longer on the webpage
+            set(ref(db, `lobby/players/${p.uid}`), null).catch(() => {});
+            return;
+          }
+          players.push(p);
+        });
+        state.lobbyPlayersList = players;
+        countEl.textContent = `👥 線上 ${players.length} 人`;
+        listEl.innerHTML = "";
+
+        const activeLobbyUids = new Set();
+        players.forEach(p => {
+          const isMe = p.uid === currentUid;
+          const div = document.createElement("div");
+          div.className = "flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-lg px-2 py-1";
+          const stColor = p.status === "對戰中" ? "text-rose-400" : "text-emerald-400";
+          div.innerHTML = `
+            <div class="flex items-center gap-1 truncate">
+              <span class="font-bold ${isMe ? "text-cyan-300" : "text-white"} truncate">${escapeHtml(p.nickname || "玩家")}${isMe ? " (你)" : ""}</span>
+            </div>
+            <span class="text-[11px] font-bold ${stColor} shrink-0">${escapeHtml(p.status || "大廳")}</span>
+          `;
+          listEl.appendChild(div);
+
+          if (!isMe && p.status !== "對戰中" && !state.inGame && scene && state.sceneReady && state.authReady) {
+            activeLobbyUids.add(p.uid);
+            let lr = worldState.lobbyAvatars[p.uid];
+            const label = `Lv.${p.level || 1} ${p.nickname || "玩家"}`;
+            if (!lr || lr.classId !== (p.classId || "warrior") || lr.label !== label) {
+              if (lr) scene.remove(lr.rig.root);
+              const rig = buildArticulatedCharacter(p.classId || "warrior", label);
+              scene.add(rig.root);
+              lr = { rig, classId: p.classId || "warrior", label, targetX: p.x || 0, targetY: p.y || 0, targetZ: p.z || 0, facing: p.facing || 0, isMoving: false, grounded: true, animTime: 0, lastMoveAt: 0, data: p };
+              worldState.lobbyAvatars[p.uid] = lr;
+            }
+            const moved = Math.hypot((p.x || 0) - lr.targetX, (p.z || 0) - lr.targetZ) > 0.015;
+            if (moved || p.isMoving) lr.lastMoveAt = performance.now();
+            lr.targetX = p.x || 0;
+            lr.targetY = p.y || 0;
+            lr.targetZ = p.z || 0;
+            lr.facing = p.facing || 0;
+            lr.isMoving = !!p.isMoving;
+            lr.grounded = p.grounded !== false;
+            lr.data = p;
+            updateRigHpBar(lr.rig, p.hp || 100, p.maxHp || 100);
+          }
+        });
+
+        Object.keys(worldState.lobbyAvatars).forEach(uid => {
+          if (!activeLobbyUids.has(uid)) {
+            scene.remove(worldState.lobbyAvatars[uid].rig.root);
+            delete worldState.lobbyAvatars[uid];
+          }
+        });
+      });
+
+      // Live Rooms List
+      onValue(ref(db, "rooms_meta"), (snap) => {
+        const listEl = document.getElementById("rooms-list");
+        const badge = document.getElementById("room-count-badge");
+        const val = snap.val() || {};
+        const allRooms = Object.values(val).filter(r => r && r.roomId);
+        allRooms.forEach(r => {
+          const mCount = r.members ? Object.keys(r.members).length : 0;
+          if (mCount === 0 && Date.now() - (r.updatedAt || 0) > 2500) {
+            set(ref(db, `rooms_meta/${r.roomId}`), null).catch(() => {});
+            set(ref(db, `rooms/${r.roomId}`), null).catch(() => {});
+          }
+        });
+        const rooms = allRooms.filter(r => !r.started && r.members && Object.keys(r.members).length > 0);
+        badge.textContent = `${rooms.length} 房`;
+        listEl.innerHTML = "";
+        if (rooms.length === 0) {
+          listEl.innerHTML = `<div class="text-xs text-slate-400 py-2 text-center">目前無等待中房間，請在下方開設新房間！</div>`;
+          return;
+        }
+        rooms.forEach(r => {
+          const mCount = r.members ? Object.keys(r.members).length : 0;
+          const row = document.createElement("div");
+          row.className = "flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-2";
+          const modeLabel = r.mode === "royale" ? "⚔️ 大亂鬥" : "🤝 共鬥";
+          const biomeLabel = r.biome === "forest" ? "🌲臭矮人森林" : r.biome === "wasteland" ? "🏜️荒野之息" : "🌿ACG草原";
+          const isHostRow = r.hostUid === state.uid;
+          row.innerHTML = `
+            <div class="flex flex-col truncate pr-2">
+              <span class="text-sm font-bold text-white truncate">${escapeHtml(r.roomName || r.roomId)} <span class="text-xs text-cyan-300">${modeLabel}</span></span>
+              <span class="text-xs text-slate-400">房主: ${escapeHtml(r.hostName || "玩家")} · ${biomeLabel} · ${mCount}人</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${isHostRow ? '<button class="invite-room-btn voxel-btn bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs px-2.5 py-1.5 rounded-lg">📨 邀請</button>' : ''}
+              <button class="join-room-btn voxel-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-lg">加入</button>
+            </div>
+          `;
+          if (isHostRow) {
+            row.querySelector(".invite-room-btn").addEventListener("click", () => openInviteModal(r));
+          }
+          row.querySelector(".join-room-btn").addEventListener("click", () => joinExistingRoom(r));
+          listEl.appendChild(row);
+        });
+      });
+
+      onValue(query(ref(db, "lobby/chat"), limitToLast(50)), (snap) => {
+        const val = snap.val() || {};
+        renderChatList(Object.values(val));
+      });
+
+      onValue(ref(db, "leaderboards/solo_survival"), (snap) => {
+        const val = snap.val() || {};
+        renderSoloLeaderboard(Object.values(val));
+      });
+
+      if (state.uid) {
+        onValue(ref(db, `lobby/invites/${state.uid}`), (snap) => {
+          const inv = snap.val();
+          if (!inv || !inv.roomId || state.inGame || state.inRoomLobby) return;
+          if (Date.now() - (inv.ts || 0) > 60000) return;
+          state.pendingInvite = inv;
+          const modeTxt = inv.mode === "royale" ? "方塊大亂鬥" : "共鬥模式";
+          document.getElementById("invite-banner-text").textContent = `${inv.hostName || "房主"} 邀請你加入「${inv.roomId}」(${modeTxt})`;
+          document.getElementById("invite-banner").classList.remove("hidden");
+        });
+      }
+    }
+
+    function openInviteModal(roomData) {
+      state.inviteRoomContext = roomData;
+      document.getElementById("invite-modal-subtitle").textContent = `目標房間：${roomData.roomId}`;
+      const listEl = document.getElementById("invite-candidates-list");
+      listEl.innerHTML = "";
+
+      const candidates = (state.lobbyPlayersList || []).filter(p => p.uid !== state.uid && p.status !== "對戰中");
+      if (candidates.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">目前大廳內沒有其他可邀請的玩家</div>`;
+      } else {
+        candidates.forEach(p => {
+          const row = document.createElement("div");
+          row.className = "flex items-center justify-between bg-slate-900/85 border border-slate-800 rounded-lg px-3 py-2 text-sm";
+          row.innerHTML = `
+            <div class="flex items-center gap-2 truncate">
+              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-xs font-bold">${escapeHtml(p.rank || "蔡B巴")}</span>
+              <span class="font-bold text-white truncate">${escapeHtml(p.nickname || "玩家")}</span>
+            </div>
+            <button class="send-inv-btn voxel-btn bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs px-3 py-1.5 rounded-lg shrink-0">發送邀請</button>
+          `;
+          row.querySelector(".send-inv-btn").addEventListener("click", async (e) => {
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            btn.textContent = "已邀請";
+            if (state.isOnline) {
+              await set(ref(db, `lobby/invites/${p.uid}`), {
+                roomId: roomData.roomId,
+                hostUid: state.uid,
+                hostName: state.nickname,
+                mode: roomData.mode || "coop",
+                biome: roomData.biome || "grassland",
+                ts: Date.now()
+              }).catch(() => {});
+            }
+            showToast(`已邀請 ${p.nickname} 加入 ${roomData.roomId}！`, "success");
+          });
+          listEl.appendChild(row);
+        });
+      }
+      document.getElementById("invite-modal").classList.remove("hidden");
+    }
+
+    function initFirebaseAuth() {
+      const dot = document.getElementById("conn-dot");
+      const text = document.getElementById("conn-text");
+      let anonSignInTriggered = false;
+
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+          if (!anonSignInTriggered) {
+            anonSignInTriggered = true;
+            signInAnonymously(auth).catch(() => {
+              state.isOnline = false;
+              state.uid = "local-" + Math.floor(Math.random() * 100000);
+              dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+              text.textContent = "單機模擬模式 (離線)";
+              document.getElementById("online-count").textContent = "👥 線上 1 人";
+              document.getElementById("players-list").innerHTML = `
+                <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                  <span class="font-bold text-cyan-300">${escapeHtml(state.nickname)} (你)</span>
+                  <span class="text-xs font-bold text-emerald-400">大廳</span>
+                </div>`;
+            });
+          }
+          return;
+        }
+
+        // Remove any previous UID ghost from this browser (e.g. page reload or account switch)
+        const prevUid = state.uid || (() => { try { return localStorage.getItem("baha_last_uid"); } catch (_) { return null; } })();
+        if (prevUid && prevUid !== user.uid) {
+          try { await set(ref(db, `lobby/players/${prevUid}`), null); } catch (_) {}
+          if (worldState.lobbyAvatars[prevUid]) {
+            scene.remove(worldState.lobbyAvatars[prevUid].rig.root);
+            delete worldState.lobbyAvatars[prevUid];
+          }
+        }
+        if (worldState.lobbyAvatars[user.uid]) {
+          scene.remove(worldState.lobbyAvatars[user.uid].rig.root);
+          delete worldState.lobbyAvatars[user.uid];
+        }
+        try { localStorage.setItem("baha_last_uid", user.uid); } catch (_) {}
+
+        // Set state.uid FIRST before subscribing so we never spawn a duplicate self avatar!
+        state.uid = user.uid;
+        state.isOnline = true;
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+        text.textContent = user.isAnonymous ? "線上已連線 (遊客)" : "線上已連線 (Google)";
+        await loadOrInitUserProfile(user);
+        subscribeLobbyStreams();
+      });
+    }
+
+    // =========================================================================
+    // 6. DETERMINISTIC SEED PRNG & CUBE WORLD VOXEL TERRAIN
+    // =========================================================================
+    function hashSeed(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function mulberry32(a) {
+      return function() {
+        let t = (a += 0x6D2B79F5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // =========================================================================
+    // 7. CUBE WORLD ARTICULATED 3D MODELS
+    // =========================================================================
+    function createVoxelBox(w, h, d, colorHex, opts = {}) {
+      const mat = new THREE.MeshLambertMaterial({ color: colorHex, ...opts });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    }
+
+    function createOverheadUI(labelText) {
+      const uiGroup = new THREE.Group();
+      uiGroup.position.y = 2.65;
+
+      if (labelText) {
+        const cvs = document.createElement("canvas");
+        cvs.width = 360; cvs.height = 76;
+        const ctx = cvs.getContext("2d");
+        ctx.fillStyle = "rgba(2, 6, 23, 0.78)";
+        ctx.fillRect(10, 6, 340, 64);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(10, 6, 340, 64);
+        ctx.font = "bold 30px sans-serif";
+        ctx.fillStyle = "#f8fafc";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(labelText.slice(0, 16), 180, 38);
+        const tex = new THREE.CanvasTexture(cvs);
+        const namePlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.4, 0.52),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+        );
+        namePlane.position.y = 0.36;
+        uiGroup.add(namePlane);
+      }
+
+      const hpBg = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.5, 0.2),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
+      );
+      const hpFill = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.42, 0.14),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide })
+      );
+      hpFill.position.z = 0.01;
+      hpBg.add(hpFill);
+      uiGroup.add(hpBg);
+
+      return { uiGroup, hpFill };
+    }
+
+    function updateRigHpBar(rig, hp, maxHp) {
+      if (!rig || !rig.hpFill) return;
+      const ratio = Math.max(0.01, Math.min(1, hp / (maxHp || 100)));
+      rig.hpFill.scale.x = ratio;
+      rig.hpFill.material.color.setHex(ratio > 0.5 ? 0x22c55e : ratio > 0.25 ? 0xfacc15 : 0xef4444);
+    }
+
+    function setGroupHitFlash(group, active) {
+      group.traverse((obj) => {
+        if (obj.isMesh && obj.material && obj.material.emissive) {
+          obj.material.emissive.setHex(active ? 0xff2222 : 0x000000);
+        }
+      });
+    }
+
+    function addMicroVox(parent, x, y, z, w, h, d, colorHex) {
+      const m = createVoxelBox(w, h, d, colorHex);
+      m.position.set(x, y, z);
+      parent.add(m);
+      return m;
+    }
+
+    function shadeColorHex(hex, factor) {
+      const c = new THREE.Color(hex);
+      c.multiplyScalar(factor);
+      return c.getHex();
+    }
+
+    function buildArticulatedCharacter(classId, labelText = "") {
+      const cls = CLASSES[classId] || CLASSES.warrior;
+      const root = new THREE.Group();
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      const shadow = new THREE.Mesh(
+        new THREE.CircleGeometry(0.68, 16),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })
+      );
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = 0.04;
+      root.add(shadow);
+
+      const skin = 0xfcd5b5;
+      const skinShade = 0xe8b48e;
+      const tunic = cls.color;
+      const tunicDark = shadeColorHex(tunic, 0.72);
+      const hair = classId === "ranger" ? 0x1d4ed8 : classId === "assassin" ? 0xd97706 : cls.hairColor;
+      const hairDark = shadeColorHex(hair, 0.75);
+      const hairLight = shadeColorHex(hair, 1.18);
+
+      // --- 1. MULTI-VOXEL TORSO, COLLAR, BELT & TUNIC HEM ---
+      addMicroVox(bodyPivot, 0, 0.78, 0, 0.76, 0.58, 0.46, tunic);
+      addMicroVox(bodyPivot, -0.34, 0.78, 0, 0.14, 0.54, 0.42, tunicDark);
+      addMicroVox(bodyPivot, 0.34, 0.78, 0, 0.14, 0.54, 0.42, tunicDark);
+      // Inner V-neck collar
+      addMicroVox(bodyPivot, 0, 1.0, 0.21, 0.30, 0.16, 0.08, 0x84cc16);
+      addMicroVox(bodyPivot, 0, 0.90, 0.22, 0.16, 0.12, 0.08, 0x65a30d);
+      // Layered leather belt & metallic buckle
+      addMicroVox(bodyPivot, 0, 0.56, 0, 0.82, 0.12, 0.50, 0x78350f);
+      addMicroVox(bodyPivot, 0, 0.56, 0.25, 0.22, 0.14, 0.06, 0xe2e8f0);
+      addMicroVox(bodyPivot, 0, 0.56, 0.27, 0.12, 0.08, 0.04, 0xfacc15);
+      // Tunic skirt hem
+      addMicroVox(bodyPivot, 0, 0.42, 0, 0.78, 0.18, 0.48, tunicDark);
+      addMicroVox(bodyPivot, 0, 0.43, 0.22, 0.56, 0.16, 0.08, tunic);
+
+      // --- 2. CHIBI CUBE-WORLD MULTI-VOXEL HEAD, FACE, EARS & LAYERED HAIR ---
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 1.48;
+      // Stepped face core (slightly rounded Cube World silhouette)
+      addMicroVox(headGroup, 0, 0.02, 0, 0.84, 0.76, 0.76, skin);
+      addMicroVox(headGroup, 0, -0.32, 0.02, 0.72, 0.12, 0.68, skinShade);
+      addMicroVox(headGroup, 0, 0.02, 0.36, 0.74, 0.66, 0.08, skin);
+      // Nose/cheek subtle depth
+      addMicroVox(headGroup, -0.32, -0.14, 0.37, 0.12, 0.12, 0.06, skinShade);
+      addMicroVox(headGroup, 0.32, -0.14, 0.37, 0.12, 0.12, 0.06, skinShade);
+
+      // Detailed 2-voxel-tall Cube World eyes (sclera + iris + pupil + brow)
+      const irisColor = classId === "ranger" ? 0x06b6d4 : classId === "mage" ? 0xa855f7 : 0x1d4ed8;
+      [-1, 1].forEach(side => {
+        const ex = side * 0.18;
+        addMicroVox(headGroup, ex, -0.04, 0.40, 0.14, 0.18, 0.04, 0xf8fafc); // sclera
+        addMicroVox(headGroup, ex - side * 0.02, -0.05, 0.415, 0.09, 0.15, 0.04, irisColor); // iris
+        addMicroVox(headGroup, ex - side * 0.02, -0.02, 0.425, 0.07, 0.07, 0.04, 0x0f172a); // pupil
+        addMicroVox(headGroup, ex, 0.08, 0.41, 0.15, 0.05, 0.05, 0x1e293b); // brow
+      });
+
+      // Ears (pointed elf ears for ranger, stepped ears for others)
+      [-1, 1].forEach(side => {
+        if (classId === "ranger") {
+          addMicroVox(headGroup, side * 0.48, 0.02, -0.02, 0.16, 0.12, 0.14, skin);
+          addMicroVox(headGroup, side * 0.58, 0.06, -0.04, 0.12, 0.08, 0.10, skinShade);
+        } else {
+          addMicroVox(headGroup, side * 0.45, -0.02, -0.02, 0.10, 0.16, 0.14, skinShade);
+        }
+      });
+
+      // Multi-layered stepped hair dome + sideburns + asymmetric bangs
+      addMicroVox(headGroup, 0, 0.38, -0.02, 0.88, 0.18, 0.84, hair);
+      addMicroVox(headGroup, 0, 0.48, -0.04, 0.72, 0.12, 0.70, hairLight);
+      addMicroVox(headGroup, 0, 0.06, -0.36, 0.88, 0.68, 0.18, hairDark);
+      addMicroVox(headGroup, 0, -0.22, -0.38, 0.74, 0.20, 0.14, hair);
+      // Side hair & sideburns
+      addMicroVox(headGroup, -0.40, 0.14, -0.04, 0.14, 0.50, 0.72, hair);
+      addMicroVox(headGroup, 0.40, 0.14, -0.04, 0.14, 0.50, 0.72, hair);
+      // Stepped front bangs framing the eyes
+      addMicroVox(headGroup, -0.26, 0.22, 0.38, 0.24, 0.26, 0.14, hair);
+      addMicroVox(headGroup, -0.34, 0.02, 0.38, 0.12, 0.32, 0.12, hairDark);
+      addMicroVox(headGroup, 0.26, 0.22, 0.38, 0.24, 0.24, 0.14, hair);
+      addMicroVox(headGroup, 0.04, 0.28, 0.39, 0.22, 0.18, 0.12, hairLight);
+
+      // Class-specific headgear accents
+      if (classId === "warrior") {
+        addMicroVox(headGroup, 0, 0.28, 0.0, 0.90, 0.12, 0.86, 0x94a3b8);
+        addMicroVox(headGroup, 0, 0.30, 0.42, 0.22, 0.14, 0.08, 0xfbbf24);
+      } else if (classId === "mage") {
+        addMicroVox(headGroup, 0, 0.46, 0, 1.18, 0.10, 1.18, 0x581c87);
+        addMicroVox(headGroup, 0, 0.62, 0, 0.72, 0.26, 0.72, 0x7e22ce);
+        addMicroVox(headGroup, 0, 0.82, -0.04, 0.44, 0.22, 0.44, 0x6b21a8);
+        addMicroVox(headGroup, 0, 0.53, 0.37, 0.22, 0.10, 0.08, 0xfacc15);
+      } else if (classId === "assassin") {
+        addMicroVox(headGroup, 0, -0.26, 0.02, 0.86, 0.20, 0.82, 0x1e293b);
+        addMicroVox(headGroup, 0, -0.24, -0.40, 0.20, 0.16, 0.22, 0xdc2626);
+      }
+      bodyPivot.add(headGroup);
+
+      // --- 3. CHUNKY MULTI-VOXEL HANDS, SLEEVES & STEPPED WEAPONS ---
+      const buildHand = (armGrp, side) => {
+        addMicroVox(armGrp, 0, -0.06, 0, 0.26, 0.22, 0.28, tunic); // sleeve
+        addMicroVox(armGrp, 0, -0.24, 0, 0.26, 0.22, 0.26, skin); // wrist/fist core
+        addMicroVox(armGrp, side * 0.04, -0.24, 0.04, 0.30, 0.16, 0.18, skin); // knuckle cap
+        addMicroVox(armGrp, -side * 0.10, -0.20, 0.12, 0.10, 0.10, 0.10, skinShade); // thumb
+      };
+
+      const armL = new THREE.Group();
+      armL.position.set(-0.52, 1.02, 0);
+      buildHand(armL, -1);
+
+      const armR = new THREE.Group();
+      armR.position.set(0.52, 1.02, 0);
+      buildHand(armR, 1);
+
+      if (classId === "warrior") {
+        // Stepped voxel broadsword
+        addMicroVox(armR, 0, -0.24, 0.18, 0.10, 0.10, 0.24, 0x475569); // grip
+        addMicroVox(armR, 0, -0.24, 0.32, 0.32, 0.14, 0.10, 0xfbbf24); // crossguard
+        addMicroVox(armR, 0, -0.24, 0.72, 0.12, 0.16, 0.72, 0xe2e8f0); // blade
+        addMicroVox(armR, 0, -0.24, 1.12, 0.08, 0.10, 0.14, 0xf8fafc); // tip
+        // Stepped voxel shield
+        addMicroVox(armL, -0.18, -0.22, 0.16, 0.12, 0.56, 0.48, 0x1e3a8a);
+        addMicroVox(armL, -0.20, -0.22, 0.16, 0.10, 0.42, 0.34, 0x3b82f6);
+        addMicroVox(armL, -0.22, -0.22, 0.16, 0.08, 0.16, 0.16, 0xfacc15);
+      } else if (classId === "ranger") {
+        // Stepped wooden voxel bow slung diagonally across the back (Cube World style)
+        const bowGroup = new THREE.Group();
+        bowGroup.position.set(0, 0.82, -0.32);
+        bowGroup.rotation.z = -0.68;
+        addMicroVox(bowGroup, 0, 0, 0, 0.12, 0.75, 0.12, 0x92400e);
+        addMicroVox(bowGroup, 0.08, 0.42, 0, 0.12, 0.24, 0.12, 0x78350f);
+        addMicroVox(bowGroup, 0.08, -0.42, 0, 0.12, 0.24, 0.12, 0x78350f);
+        addMicroVox(bowGroup, 0.14, 0, 0, 0.04, 0.92, 0.04, 0xe2e8f0); // string
+        bodyPivot.add(bowGroup);
+      } else if (classId === "mage") {
+        addMicroVox(armR, 0, -0.05, 0.24, 0.10, 1.15, 0.10, 0x78350f);
+        addMicroVox(armR, 0, 0.56, 0.24, 0.26, 0.26, 0.26, 0x38bdf8);
+        addMicroVox(armR, 0, 0.68, 0.24, 0.16, 0.14, 0.16, 0xbae6fd);
+      } else if (classId === "assassin") {
+        // Dual stepped voxel swords (matching Cube World dual-wield screenshot)
+        [armL, armR].forEach(a => {
+          addMicroVox(a, 0, -0.24, 0.18, 0.22, 0.12, 0.12, 0x1e293b); // dark guard
+          addMicroVox(a, 0, -0.24, 0.56, 0.10, 0.12, 0.68, 0x94a3b8); // blade
+          addMicroVox(a, 0, -0.24, 0.94, 0.06, 0.08, 0.12, 0xe2e8f0); // tip
+        });
+      }
+      bodyPivot.add(armL, armR);
+
+      // --- 4. STEPPED MULTI-VOXEL BOOTS ---
+      const buildBoot = (legGrp) => {
+        addMicroVox(legGrp, 0, -0.14, 0, 0.28, 0.24, 0.30, 0x334155); // upper cuff
+        addMicroVox(legGrp, 0, -0.28, 0.03, 0.30, 0.14, 0.38, 0x1e293b); // boot body
+        addMicroVox(legGrp, 0, -0.36, 0.04, 0.32, 0.08, 0.40, 0x64748b); // sole
+      };
+
+      const legL = new THREE.Group();
+      legL.position.set(-0.20, 0.40, 0);
+      buildBoot(legL);
+
+      const legR = new THREE.Group();
+      legR.position.set(0.20, 0.40, 0);
+      buildBoot(legR);
+
+      bodyPivot.add(legL, legR);
+
+      const { uiGroup, hpFill } = createOverheadUI(labelText);
+      root.add(uiGroup);
+
+      return { root, bodyPivot, headGroup, armL, armR, legL, legR, shadow, uiGroup, hpFill };
+    }
+
+    function createMonsterMesh(type) {
+      const group = new THREE.Group();
+      const body = new THREE.Group();
+      group.add(body);
+
+      if (type === "slime") {
+        const outer = createVoxelBox(1.0, 0.85, 1.0, 0x22d3ee, { transparent: true, opacity: 0.78 });
+        outer.position.y = 0.42;
+        const core = createVoxelBox(0.55, 0.45, 0.55, 0x0284c7);
+        core.position.y = 0.42;
+        const eyeL = createVoxelBox(0.14, 0.16, 0.08, 0x0f172a);
+        eyeL.position.set(-0.2, 0.48, 0.5);
+        const eyeR = createVoxelBox(0.14, 0.16, 0.08, 0x0f172a);
+        eyeR.position.set(0.2, 0.48, 0.5);
+        body.add(outer, core, eyeL, eyeR);
+      } else if (type === "goblin") {
+        const torso = createVoxelBox(0.65, 0.65, 0.4, 0x78350f);
+        torso.position.y = 0.72;
+        const head = createVoxelBox(0.62, 0.58, 0.58, 0x65a30d);
+        head.position.y = 1.32;
+        const earL = createVoxelBox(0.25, 0.14, 0.12, 0x65a30d);
+        earL.position.set(-0.4, 1.35, 0);
+        const earR = createVoxelBox(0.25, 0.14, 0.12, 0x65a30d);
+        earR.position.set(0.4, 1.35, 0);
+        const eyeL = createVoxelBox(0.1, 0.12, 0.06, 0xfef08a);
+        eyeL.position.set(-0.14, 1.34, 0.29);
+        const eyeR = createVoxelBox(0.1, 0.12, 0.06, 0xfef08a);
+        eyeR.position.set(0.14, 1.34, 0.29);
+        const legL = createVoxelBox(0.22, 0.42, 0.22, 0x4d7c0f);
+        legL.position.set(-0.16, 0.21, 0);
+        const legR = createVoxelBox(0.22, 0.42, 0.22, 0x4d7c0f);
+        legR.position.set(0.16, 0.21, 0);
+        const armR = createVoxelBox(0.2, 0.5, 0.2, 0x65a30d);
+        armR.position.set(0.45, 0.78, 0.15);
+        const club = createVoxelBox(0.16, 0.16, 0.65, 0x92400e);
+        club.position.set(0.45, 0.62, 0.45);
+        body.add(torso, head, earL, earR, eyeL, eyeR, legL, legR, armR, club);
+      } else {
+        const torso = createVoxelBox(1.55, 1.35, 1.0, 0x334155);
+        torso.position.y = 1.45;
+        const vest = createVoxelBox(1.62, 0.25, 1.05, 0x1e293b);
+        vest.position.y = 0.92;
+        const buckle = createVoxelBox(0.32, 0.24, 1.08, 0x94a3b8);
+        buckle.position.y = 0.92;
+        const head = createVoxelBox(1.05, 0.95, 0.95, 0x64748b);
+        head.position.set(0, 2.35, 0.12);
+        const brow = createVoxelBox(1.1, 0.2, 0.98, 0x1e293b);
+        brow.position.set(0, 2.75, 0.12);
+        const eyeL = createVoxelBox(0.16, 0.14, 0.08, 0x22d3ee);
+        eyeL.position.set(-0.22, 2.45, 0.6);
+        const eyeR = createVoxelBox(0.16, 0.14, 0.08, 0x22d3ee);
+        eyeR.position.set(0.22, 2.45, 0.6);
+        const jaw = createVoxelBox(0.75, 0.24, 0.2, 0x475569);
+        jaw.position.set(0, 2.02, 0.55);
+        const armL = createVoxelBox(0.55, 1.35, 0.55, 0x64748b);
+        armL.position.set(-1.1, 1.25, 0.15);
+        const armR = createVoxelBox(0.55, 1.35, 0.55, 0x64748b);
+        armR.position.set(1.1, 1.25, 0.15);
+        const legL = createVoxelBox(0.5, 0.8, 0.55, 0x475569);
+        legL.position.set(-0.42, 0.4, 0);
+        const legR = createVoxelBox(0.5, 0.8, 0.55, 0x475569);
+        legR.position.set(0.42, 0.4, 0);
+        body.add(torso, vest, buckle, head, brow, eyeL, eyeR, jaw, armL, armR, legL, legR);
+      }
+
+      const hpBg = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.3, 0.18),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
+      );
+      hpBg.position.y = type === "golem" ? 3.3 : type === "goblin" ? 2.0 : 1.35;
+      hpBg.visible = false;
+      const hpFill = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.22, 0.12),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+      );
+      hpFill.position.z = 0.01;
+      hpBg.add(hpFill);
+      group.add(hpBg);
+
+      return { group, body, hpBg, hpFill };
+    }
+
+    // =========================================================================
+    // 8. PERSISTENT 3D WORLD, SHARED VFX, BLADES SYNC & MULTIPLAYER ENGINE
+    // =========================================================================
+    let renderer = null, scene = null, camera = null;
+    let worldGroup = null;
+    let playerRig = null;
+    let roomUnsub = null;
+    let monstersUnsub = null;
+    let vfxUnsub = null;
+    let loopStarted = false;
+
+    const camOrbit = {
+      yaw: 0,
+      pitch: 0.45,
+      dist: 11,
+      dragging: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0
+    };
+
+    const worldState = {
+      heightMap: new Map(),
+      obstacles: [],
+      windFields: [],
+      zoneRing: null,
+      gemInst: null,
+      lastTime: performance.now(),
+      lastNetSync: 0,
+      lastLobbySync: 0,
+      lastMonsterSync: 0,
+      elapsed: 0,
+      spawnTimer: 0,
+      zoneRadius: 45,
+      isHost: true,
+      nextMonsterId: 1,
+      seenVfxIds: new Set(),
+      player: {
+        x: 0, y: 0, z: 0, vy: 0, kbx: 0, kbz: 0,
+        facing: 0, animTime: 0, grounded: true,
+        hp: 150, maxHp: 150, speed: 8.0,
+        xp: 0, nextXp: 12, level: 1,
+        kills: 0, score: 0,
+        skillCdLeft: 0, shieldTime: 0, stealthTime: 0,
+        stationaryTime: 0, invulnTime: 0, levelUpInvuln: false, hitFlash: 0, alive: true
+      },
+      weapons: {},
+      monsters: [],
+      gems: [],
+      projectiles: [],
+      meteors: [],
+      fireZones: [],
+      bolts: [],
+      bladeMeshes: [],
+      sparks: [],
+      shockwaves: [],
+      trails: [],
+      activeVfxLights: 0,
+      aiRivals: [],
+      remotePlayers: {},
+      lobbyAvatars: {},
+      pendingLevelUp: null,
+      levelUpTimer: 0,
+      upgradeChoices: []
+    };
+
+    const keys = {};
+    const joy = { active: false, pointerId: null, originX: 0, originY: 0, dx: 0, dz: 0 };
+
+    const WORLD_HALF = 80;
+    const WORLD_SIZE = 160;
+    function wrapCoord(v) {
+      return ((v + WORLD_HALF) % WORLD_SIZE + WORLD_SIZE) % WORLD_SIZE - WORLD_HALF;
+    }
+    function wrappedDelta(from, to) {
+      let d = to - from;
+      if (d > WORLD_HALF) d -= WORLD_SIZE;
+      else if (d < -WORLD_HALF) d += WORLD_SIZE;
+      return d;
+    }
+
+    function getTerrainHeight(wx, wz) {
+      const gx = Math.floor(wrapCoord(wx));
+      const gz = Math.floor(wrapCoord(wz));
+      const h = worldState.heightMap.get(`${gx},${gz}`);
+      return h !== undefined ? h : 0;
+    }
+
+    function spawnHitSparks(x, y, z, colorHex = 0xef4444, count = 6) {
+      for (let i = 0; i < count; i++) {
+        const size = 0.14 + Math.random() * 0.12;
+        const sp = new THREE.Mesh(
+          new THREE.BoxGeometry(size, size, size),
+          new THREE.MeshBasicMaterial({ color: i === 0 ? 0xffffff : colorHex, transparent: true, opacity: 0.95 })
+        );
+        sp.position.set(x, y + 0.8, z);
+        scene.add(sp);
+        worldState.sparks.push({
+          mesh: sp,
+          vx: (Math.random() - 0.5) * 9.5,
+          vy: 2.5 + Math.random() * 5.5,
+          vz: (Math.random() - 0.5) * 9.5,
+          life: 0.34,
+          maxLife: 0.34
+        });
+      }
+    }
+
+    function spawnVfxTrail(x, y, z, colorHex, size = 0.18) {
+      if (worldState.trails.length > 90) return;
+      const tr = new THREE.Mesh(
+        new THREE.BoxGeometry(size, size, size),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.65 })
+      );
+      tr.position.set(x, y, z);
+      scene.add(tr);
+      worldState.trails.push({ mesh: tr, life: 0.22, maxLife: 0.22 });
+    }
+
+    function spawnSkillShockwave(x, y, z, colorHex = 0x38bdf8) {
+      const grp = new THREE.Group();
+      const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+      const outerMat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.72 });
+      const inner = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.72, 24), innerMat);
+      const outer = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.35, 24), outerMat);
+      inner.rotation.x = -Math.PI / 2;
+      outer.rotation.x = -Math.PI / 2;
+      grp.add(inner, outer);
+      grp.position.set(x, y + 0.16, z);
+      scene.add(grp);
+      worldState.shockwaves.push({ mesh: grp, innerMat, outerMat, life: 0.48, maxLife: 0.48 });
+    }
+
+    function spawnLightningBolt(x1, y1, z1, x2, y2, z2, colorHex = 0xfacc15) {
+      const grp = new THREE.Group();
+      const p1 = new THREE.Vector3(x1, y1 + 1.15, z1);
+      const p2 = new THREE.Vector3(x2, y2 + 1.15, z2);
+      const segs = 5;
+      const pts = [p1];
+      for (let s = 1; s < segs; s++) {
+        const t = s / segs;
+        const mx = THREE.MathUtils.lerp(p1.x, p2.x, t) + (Math.random() - 0.5) * 0.9;
+        const my = THREE.MathUtils.lerp(p1.y, p2.y, t) + (Math.random() - 0.5) * 0.6 + 0.25;
+        const mz = THREE.MathUtils.lerp(p1.z, p2.z, t) + (Math.random() - 0.5) * 0.9;
+        pts.push(new THREE.Vector3(mx, my, mz));
+      }
+      pts.push(p2);
+
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const glowMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.55 });
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const dist = a.distanceTo(b) || 0.1;
+        const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+        const core = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, dist), coreMat);
+        const glow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, dist), glowMat);
+        core.position.copy(mid);
+        glow.position.copy(mid);
+        core.lookAt(b);
+        glow.lookAt(b);
+        grp.add(core, glow);
+      }
+      let hasLight = false;
+      if (worldState.activeVfxLights < 6) {
+        const ptLight = new THREE.PointLight(colorHex, 2.2, 8);
+        ptLight.position.copy(p2);
+        grp.add(ptLight);
+        worldState.activeVfxLights++;
+        hasLight = true;
+      }
+      scene.add(grp);
+      worldState.bolts.push({ life: 0.18, mesh: grp, hasLight });
+      spawnHitSparks(x2, y2, z2, colorHex, 5);
+    }
+
+    function spawnMeteorStrike(tx, tz, dmg = 0, lvl = 1, visualOnly = false) {
+      const gy = getTerrainHeight(tx, tz);
+      const warnGrp = new THREE.Group();
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+      const fillMat = new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide, transparent: true, opacity: 0.25 });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.8, 24), ringMat);
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(2.3, 24), fillMat);
+      ring.rotation.x = -Math.PI / 2;
+      fill.rotation.x = -Math.PI / 2;
+      warnGrp.add(fill, ring);
+      warnGrp.position.set(tx, gy + 0.12, tz);
+      scene.add(warnGrp);
+
+      const rock = new THREE.Group();
+      const crust = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 1.15, 1.15),
+        new THREE.MeshStandardMaterial({ color: 0x451a03, emissive: 0xea580c, emissiveIntensity: 0.85, roughness: 0.5 })
+      );
+      crust.castShadow = true;
+      const core = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.75, 0.75),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      const aura = new THREE.Mesh(
+        new THREE.BoxGeometry(1.65, 1.65, 1.65),
+        new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.35 })
+      );
+      rock.add(crust, core, aura);
+      let hasLight = false;
+      if (worldState.activeVfxLights < 6) {
+        const mLight = new THREE.PointLight(0xf97316, 2.2, 11);
+        rock.add(mLight);
+        worldState.activeVfxLights++;
+        hasLight = true;
+      }
+      rock.position.set(tx, gy + 18, tz);
+      scene.add(rock);
+
+      worldState.meteors.push({ x: tx, z: tz, gy, timer: 0.75, maxTimer: 0.75, dmg, lvl, mesh: warnGrp, rock, hasLight, visualOnly });
+    }
+
+    function broadcastVfx(vfxPayload) {
+      if (!state.isOnline || state.isSoloSession || !state.inGame) return;
+      push(ref(db, `rooms/${state.roomId}/vfx`), {
+        uid: state.uid,
+        ts: Date.now(),
+        ...vfxPayload
+      }).catch(() => {});
+    }
+
+    function rebuildPlayerCharacter() {
+      if (!scene) return;
+      if (playerRig) scene.remove(playerRig.root);
+      const label = `Lv.${worldState.player.level} ${state.nickname}`;
+      playerRig = buildArticulatedCharacter(state.selectedClass, label);
+      playerRig.root.position.set(worldState.player.x, worldState.player.y, worldState.player.z);
+      updateRigHpBar(playerRig, worldState.player.hp, worldState.player.maxHp);
+      scene.add(playerRig.root);
+    }
+
+    function rebuildWorldEnvironment() {
+      if (!scene) return;
+      if (worldGroup) scene.remove(worldGroup);
+      worldGroup = new THREE.Group();
+      scene.add(worldGroup);
+
+      const biome = state.selectedBiome;
+      const skyHex = biome === "wasteland" ? 0x93c5fd : biome === "forest" ? 0x38bdf8 : 0x5cc8ff;
+      scene.background = new THREE.Color(skyHex);
+      scene.fog = new THREE.Fog(skyHex, 38, 86);
+
+      const rand = mulberry32(hashSeed("BAHA-OFFTOPIC-WORLD-" + biome));
+      const baseHalf = 80;
+      const visualHalf = 128; // 1x1 fine voxel grid with wide seamless looping horizon
+      const capColors = biome === "grassland" ? [0x4ade80, 0x22c55e, 0x84cc16, 0x65d654]
+        : biome === "forest" ? [0x22c55e, 0x16a34a, 0x15803d, 0x4ade80]
+        : [0xd97706, 0xb45309, 0xf59e0b, 0x92400e];
+      const cliffColors = biome === "wasteland"
+        ? [0x7c2d12, 0x9a3412, 0x57534e]
+        : [0x78350f, 0x6b4423, 0x57534e];
+
+      worldState.heightMap.clear();
+      worldState.obstacles = [];
+      worldState.windFields = [];
+
+      const tileCapColors = new Map();
+      const tileCliffColors = new Map();
+      const grassTufts = [];
+      const flowers = [];
+
+      // 1. Canonical 96x96 1x1 micro-voxel periodic map with rolling hills
+      for (let gx = -baseHalf; gx < baseHalf; gx++) {
+        for (let gz = -baseHalf; gz < baseHalf; gz++) {
+          const wx = gx + 0.5;
+          const wz = gz + 0.5;
+          const distCenter = Math.hypot(wx, wz);
+
+          let stepH = 0;
+          const flatBlend = Math.min(1, Math.max(0, (distCenter - 5) / 8));
+          if (flatBlend > 0) {
+            const px = (gx / WORLD_SIZE) * Math.PI * 2;
+            const pz = (gz / WORLD_SIZE) * Math.PI * 2;
+            const wave1 = Math.sin(px * 2) * Math.cos(pz * 2);
+            const wave2 = 0.55 * Math.sin((px + pz) * 3);
+            const wave3 = 0.30 * Math.cos((px - pz) * 5);
+            const raw = (wave1 + wave2 + wave3 + 1.4) * 0.5;
+            const maxPeak = biome === "wasteland" ? 5.5 : 4.0;
+            stepH = Math.max(0, Math.round((raw * maxPeak * 0.65 * flatBlend) * 2) / 2);
+          }
+          worldState.heightMap.set(`${gx},${gz}`, stepH);
+          tileCapColors.set(`${gx},${gz}`, capColors[Math.floor(rand() * capColors.length)]);
+          tileCliffColors.set(`${gx},${gz}`, cliffColors[Math.floor(rand() * cliffColors.length)]);
+
+          if (distCenter > 7) {
+            if ((biome === "forest" && rand() < 0.015) || (biome === "grassland" && rand() < 0.0045)) {
+              worldState.obstacles.push({ x: wx, z: wz, y: stepH, r: 0.9, type: rand() < 0.82 ? "tree" : "mushroom" });
+            } else if (biome === "grassland" && rand() < 0.004) {
+              worldState.windFields.push({ x: wx, z: wz, y: stepH, r: 3.0 });
+            } else if (rand() < 0.055) {
+              grassTufts.push({ x: wx + (rand() - 0.5) * 0.6, y: stepH, z: wz + (rand() - 0.5) * 0.6 });
+            } else if (biome !== "wasteland" && rand() < 0.012) {
+              flowers.push({ x: wx, y: stepH, z: wz, color: [0xfef08a, 0xf9a8d4, 0xffffff][Math.floor(rand() * 3)] });
+            }
+          }
+        }
+      }
+
+      // 2. Render two-tone 1x1 instanced voxel terrain (soil/cliff body + top turf cap)
+      const totalTiles = (visualHalf * 2) * (visualHalf * 2);
+      const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
+      const capGeo = new THREE.BoxGeometry(1, 0.28, 1);
+      const voxelMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const soilMesh = new THREE.InstancedMesh(bodyGeo, voxelMat, totalTiles);
+      const capMesh = new THREE.InstancedMesh(capGeo, voxelMat, totalTiles);
+      soilMesh.castShadow = true;
+      soilMesh.receiveShadow = true;
+      capMesh.castShadow = true;
+      capMesh.receiveShadow = true;
+
+      const dummy = new THREE.Object3D();
+      const colorObj = new THREE.Color();
+      let idx = 0;
+      const wrapGrid = (g) => ((g + baseHalf) % WORLD_SIZE + WORLD_SIZE) % WORLD_SIZE - baseHalf;
+
+      for (let gx = -visualHalf; gx < visualHalf; gx++) {
+        for (let gz = -visualHalf; gz < visualHalf; gz++) {
+          const mgx = wrapGrid(gx);
+          const mgz = wrapGrid(gz);
+          const stepH = worldState.heightMap.get(`${mgx},${mgz}`) || 0;
+          const wx = gx + 0.5;
+          const wz = gz + 0.5;
+
+          const bodyH = Math.max(0.5, stepH + 2.0 - 0.28);
+          dummy.position.set(wx, stepH - 0.28 - bodyH / 2, wz);
+          dummy.scale.set(1, bodyH, 1);
+          dummy.updateMatrix();
+          soilMesh.setMatrixAt(idx, dummy.matrix);
+          colorObj.setHex(tileCliffColors.get(`${mgx},${mgz}`) || cliffColors[0]);
+          soilMesh.setColorAt(idx, colorObj);
+
+          dummy.position.set(wx, stepH - 0.14, wz);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          capMesh.setMatrixAt(idx, dummy.matrix);
+          colorObj.setHex(tileCapColors.get(`${mgx},${mgz}`) || capColors[0]);
+          capMesh.setColorAt(idx, colorObj);
+          idx++;
+        }
+      }
+      soilMesh.instanceMatrix.needsUpdate = true;
+      if (soilMesh.instanceColor) soilMesh.instanceColor.needsUpdate = true;
+      capMesh.instanceMatrix.needsUpdate = true;
+      if (capMesh.instanceColor) capMesh.instanceColor.needsUpdate = true;
+      worldGroup.add(soilMesh, capMesh);
+
+      if (grassTufts.length > 0) {
+        const tuftGeo = new THREE.BoxGeometry(0.12, 0.42, 0.12);
+        const tuftMat = new THREE.MeshLambertMaterial({ color: biome === "wasteland" ? 0xfbbf24 : 0x16a34a });
+        const tuftInst = new THREE.InstancedMesh(tuftGeo, tuftMat, grassTufts.length);
+        tuftInst.castShadow = true;
+        grassTufts.forEach((gt, i) => {
+          dummy.position.set(gt.x, gt.y + 0.2, gt.z);
+          dummy.scale.set(1, 0.7 + (i % 3) * 0.25, 1);
+          dummy.updateMatrix();
+          tuftInst.setMatrixAt(i, dummy.matrix);
+        });
+        tuftInst.instanceMatrix.needsUpdate = true;
+        worldGroup.add(tuftInst);
+      }
+
+      if (flowers.length > 0) {
+        const flStemGeo = new THREE.BoxGeometry(0.10, 0.22, 0.10);
+        const flTopGeo = new THREE.BoxGeometry(0.28, 0.12, 0.28);
+        const flStemMat = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+        const flTopMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+        const flStems = new THREE.InstancedMesh(flStemGeo, flStemMat, flowers.length);
+        const flTops = new THREE.InstancedMesh(flTopGeo, flTopMat, flowers.length);
+        flowers.forEach((fl, i) => {
+          dummy.position.set(fl.x, fl.y + 0.11, fl.z);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          flStems.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(fl.x, fl.y + 0.25, fl.z);
+          dummy.updateMatrix();
+          flTops.setMatrixAt(i, dummy.matrix);
+          colorObj.setHex(fl.color);
+          flTops.setColorAt(i, colorObj);
+        });
+        flStems.instanceMatrix.needsUpdate = true;
+        flTops.instanceMatrix.needsUpdate = true;
+        if (flTops.instanceColor) flTops.instanceColor.needsUpdate = true;
+        worldGroup.add(flStems, flTops);
+      }
+
+      const trunkGeo = new THREE.BoxGeometry(0.65, 1.9, 0.65);
+      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+      const leafMat1 = new THREE.MeshLambertMaterial({ color: 0x15803d });
+      const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+      const leafMat3 = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+      const mushStemMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+      const mushCapMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+
+      const addObstacleVisual = (ob, ox, oz) => {
+        if (ob.type === "tree") {
+          const t = new THREE.Mesh(trunkGeo, trunkMat);
+          t.position.set(ox, ob.y + 0.95, oz);
+          const l1 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.85, 2.4), leafMat1);
+          l1.position.set(ox, ob.y + 2.1, oz);
+          const l2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 1.8), leafMat2);
+          l2.position.set(ox, ob.y + 2.9, oz);
+          const l3 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.75, 1.1), leafMat3);
+          l3.position.set(ox, ob.y + 3.65, oz);
+          [t, l1, l2, l3].forEach(m => { m.castShadow = true; m.receiveShadow = true; });
+          worldGroup.add(t, l1, l2, l3);
+        } else {
+          const s = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.55), mushStemMat);
+          s.position.set(ox, ob.y + 0.42, oz);
+          const c = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 1.4), mushCapMat);
+          c.position.set(ox, ob.y + 1.05, oz);
+          const cTop = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.25, 0.9), mushCapMat);
+          cTop.position.set(ox, ob.y + 1.42, oz);
+          [s, c, cTop].forEach(m => { m.castShadow = true; m.receiveShadow = true; });
+          worldGroup.add(s, c, cTop);
+        }
+      };
+
+      // Duplicate border obstacles across ±96 so wrap edges look continuous
+      worldState.obstacles.forEach(ob => {
+        addObstacleVisual(ob, ob.x, ob.z);
+        const edgeThresh = WORLD_HALF - 48;
+        const shiftX = ob.x > edgeThresh ? -WORLD_SIZE : ob.x < -edgeThresh ? WORLD_SIZE : 0;
+        const shiftZ = ob.z > edgeThresh ? -WORLD_SIZE : ob.z < -edgeThresh ? WORLD_SIZE : 0;
+        if (shiftX) addObstacleVisual(ob, ob.x + shiftX, ob.z);
+        if (shiftZ) addObstacleVisual(ob, ob.x, ob.z + shiftZ);
+        if (shiftX && shiftZ) addObstacleVisual(ob, ob.x + shiftX, ob.z + shiftZ);
+      });
+
+      worldState.windFields.forEach(wf => {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.6, 2.3, 16),
+          new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(wf.x, wf.y + 0.08, wf.z);
+        worldGroup.add(ring);
+      });
+
+      const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      for (let c = 0; c < 22; c++) {
+        const cg = new THREE.Group();
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(7.5, 1.8, 4.2), cloudMat);
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.5, 3.0), cloudMat);
+        b2.position.set(1.2, 1.2, 0);
+        cg.add(b1, b2);
+        cg.position.set((rand() - 0.5) * (WORLD_SIZE + 20), 24 + rand() * 7, (rand() - 0.5) * (WORLD_SIZE + 20));
+        worldGroup.add(cg);
+      }
+
+      worldState.player.y = getTerrainHeight(worldState.player.x, worldState.player.z);
+    }
+
+    function initWorldScene() {
+      const canvas = document.getElementById("game-canvas");
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.14;
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 320);
+
+      const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x4d7c0f, 0.88);
+      scene.add(hemi);
+
+      const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.18);
+      sunLight.position.set(24, 42, 20);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 1;
+      sunLight.shadow.camera.far = 120;
+      sunLight.shadow.camera.left = -36;
+      sunLight.shadow.camera.right = 36;
+      sunLight.shadow.camera.top = 36;
+      sunLight.shadow.camera.bottom = -36;
+      sunLight.shadow.bias = -0.0006;
+      scene.add(sunLight);
+      scene.add(sunLight.target);
+      worldState.sunLight = sunLight;
+
+      const sunGroup = new THREE.Group();
+      const sunCore = new THREE.Mesh(
+        new THREE.BoxGeometry(11, 11, 11),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false })
+      );
+      const sunGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(16, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.34, fog: false })
+      );
+      sunGroup.add(sunCore, sunGlow);
+      sunGroup.position.set(85, 95, 70);
+      scene.add(sunGroup);
+      worldState.sunGroup = sunGroup;
+
+      const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.38);
+      fillLight.position.set(-24, 18, -22);
+      scene.add(fillLight);
+
+      worldState.zoneRing = new THREE.Mesh(
+        new THREE.RingGeometry(44.5, 45.2, 48),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide })
+      );
+      worldState.zoneRing.rotation.x = -Math.PI / 2;
+      worldState.zoneRing.position.y = 0.2;
+      worldState.zoneRing.visible = false;
+      scene.add(worldState.zoneRing);
+
+      worldState.gemInst = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.42, 0.42, 0.42),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee }),
+        300
+      );
+      worldState.gemInst.count = 0;
+      scene.add(worldState.gemInst);
+
+      rebuildWorldEnvironment();
+
+      if (!loopStarted) {
+        loopStarted = true;
+        worldState.lastTime = performance.now();
+        renderer.render(scene, camera);
+        requestAnimationFrame((t) => {
+          state.sceneReady = true;
+          maybeRevealLobbyCharacters();
+          worldTick(t);
+        });
+      }
+    }
+
+    function maybeRevealLobbyCharacters() {
+      if (!state.sceneReady || !state.authReady || !scene) return;
+      if (!playerRig) {
+        rebuildPlayerCharacter();
+      }
+      if (state.isOnline && !state.inGame && state.lobbyPlayersList.length > 0) {
+        state.lobbyPlayersList.forEach(p => {
+          const currentUid = state.uid || auth?.currentUser?.uid;
+          if (p.uid !== currentUid && p.status !== "對戰中" && !worldState.lobbyAvatars[p.uid]) {
+            const label = `Lv.${p.level || 1} ${p.nickname || "玩家"}`;
+            const rig = buildArticulatedCharacter(p.classId || "warrior", label);
+            rig.root.position.set(p.x || 0, p.y || 0, p.z || 0);
+            scene.add(rig.root);
+            worldState.lobbyAvatars[p.uid] = { rig, classId: p.classId || "warrior", label, targetX: p.x || 0, targetY: p.y || 0, targetZ: p.z || 0, facing: p.facing || 0, isMoving: false, grounded: true, animTime: 0, data: p };
+          }
+        });
+      }
+    }
+
+    function performJump() {
+      const p = worldState.player;
+      if (!p.alive) return;
+      if (p.grounded) {
+        p.vy = 11.5;
+        p.grounded = false;
+        playSfx("jump");
+      }
+    }
+
+    function initInputListeners() {
+      const canvas = document.getElementById("game-canvas");
+      const jZone = document.getElementById("joystick-zone");
+      const jKnob = document.getElementById("joystick-knob");
+
+      const handleJoyMove = (cx, cy) => {
+        let dx = cx - joy.originX;
+        let dy = cy - joy.originY;
+        const maxR = 40;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+        jKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joy.dx = dx / maxR;
+        joy.dz = dy / maxR;
+      };
+      const resetJoy = () => {
+        joy.active = false;
+        joy.pointerId = null;
+        joy.dx = 0;
+        joy.dz = 0;
+        jKnob.style.transform = "translate(0px, 0px)";
+        jZone.classList.add("hidden");
+      };
+
+      const activeCanvasPointers = new Map();
+      let pinchLastDist = null;
+
+      canvas.addEventListener("pointerdown", (e) => {
+        const isTouch = e.pointerType !== "mouse";
+        if (isTouch) {
+          activeCanvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (activeCanvasPointers.size === 2) {
+            const pts = Array.from(activeCanvasPointers.values());
+            pinchLastDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            camOrbit.dragging = false;
+            camOrbit.pointerId = null;
+            return;
+          }
+        }
+        if (isTouch && e.clientX < window.innerWidth * 0.55 && joy.pointerId === null) {
+          e.preventDefault();
+          joy.active = true;
+          joy.pointerId = e.pointerId;
+          joy.originX = e.clientX;
+          joy.originY = e.clientY;
+          joy.dx = 0;
+          joy.dz = 0;
+          jZone.style.left = `${e.clientX - 56}px`;
+          jZone.style.top = `${e.clientY - 56}px`;
+          jKnob.style.transform = "translate(0px, 0px)";
+          jZone.classList.remove("hidden");
+        } else if (camOrbit.pointerId === null) {
+          camOrbit.dragging = true;
+          camOrbit.pointerId = e.pointerId;
+          camOrbit.lastX = e.clientX;
+          camOrbit.lastY = e.clientY;
+        }
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (activeCanvasPointers.has(e.pointerId)) {
+          activeCanvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (activeCanvasPointers.size === 2 && pinchLastDist !== null) {
+            const pts = Array.from(activeCanvasPointers.values());
+            const newDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            camOrbit.dist = Math.max(6, Math.min(56, camOrbit.dist - (newDist - pinchLastDist) * 0.08));
+            pinchLastDist = newDist;
+            return;
+          }
+        }
+        if (joy.active && e.pointerId === joy.pointerId) {
+          handleJoyMove(e.clientX, e.clientY);
+          return;
+        }
+        if (camOrbit.dragging && e.pointerId === camOrbit.pointerId) {
+          const dx = e.clientX - camOrbit.lastX;
+          const dy = e.clientY - camOrbit.lastY;
+          camOrbit.lastX = e.clientX;
+          camOrbit.lastY = e.clientY;
+          camOrbit.yaw -= dx * 0.008;
+          camOrbit.pitch = Math.max(0.18, Math.min(1.3, camOrbit.pitch + dy * 0.006));
+        }
+      });
+
+      const handlePointerEnd = (e) => {
+        if (activeCanvasPointers.has(e.pointerId)) {
+          activeCanvasPointers.delete(e.pointerId);
+          if (activeCanvasPointers.size < 2) pinchLastDist = null;
+        }
+        if (joy.active && e.pointerId === joy.pointerId) {
+          resetJoy();
+        }
+        if (camOrbit.dragging && e.pointerId === camOrbit.pointerId) {
+          camOrbit.dragging = false;
+          camOrbit.pointerId = null;
+        }
+      };
+      window.addEventListener("pointerup", handlePointerEnd);
+      window.addEventListener("pointercancel", handlePointerEnd);
+
+      canvas.addEventListener("wheel", (e) => {
+        camOrbit.dist = Math.max(6, Math.min(56, camOrbit.dist + e.deltaY * 0.015));
+      }, { passive: true });
+
+      window.addEventListener("keydown", (e) => {
+        const tag = document.activeElement?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+        keys[e.code] = true;
+        if (e.code === "Space") {
+          e.preventDefault();
+          performJump();
+        }
+        if (e.code === "KeyE" || e.code === "ShiftLeft") {
+          triggerClassSkill();
+        }
+        if (state.inGame && worldState.pendingLevelUp) {
+          if (e.key === "1") selectUpgradeChoice(0);
+          if (e.key === "2") selectUpgradeChoice(1);
+          if (e.key === "3") selectUpgradeChoice(2);
+        }
+      });
+      window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+      const jumpBtn = document.getElementById("jump-btn");
+      jumpBtn.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        performJump();
+      });
+
+      const skillBtn = document.getElementById("skill-btn");
+      skillBtn.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        triggerClassSkill();
+      });
+    }
+
+    function clearCombatEntities() {
+      worldState.monsters.forEach(m => scene.remove(m.mesh.group));
+      worldState.monsters = [];
+      worldState.projectiles.forEach(pr => scene.remove(pr.mesh));
+      worldState.projectiles = [];
+      worldState.meteors.forEach(mt => { scene.remove(mt.mesh); if (mt.rock) scene.remove(mt.rock); });
+      worldState.meteors = [];
+      worldState.fireZones.forEach(fz => scene.remove(fz.mesh));
+      worldState.fireZones = [];
+      worldState.bolts.forEach(b => scene.remove(b.mesh));
+      worldState.bolts = [];
+      worldState.bladeMeshes.forEach(b => scene.remove(b));
+      worldState.bladeMeshes = [];
+      worldState.shockwaves.forEach(s => scene.remove(s.mesh));
+      worldState.shockwaves = [];
+      worldState.trails.forEach(t => scene.remove(t.mesh));
+      worldState.trails = [];
+      worldState.activeVfxLights = 0;
+      worldState.aiRivals.forEach(r => scene.remove(r.rig.root));
+      worldState.aiRivals = [];
+      Object.values(worldState.remotePlayers).forEach(rp => {
+        scene.remove(rp.rig.root);
+        if (rp.blades) rp.blades.forEach(b => scene.remove(b));
+      });
+      worldState.remotePlayers = {};
+      worldState.gems = [];
+      worldState.seenVfxIds.clear();
+      if (worldState.gemInst) worldState.gemInst.count = 0;
+    }
+
+    function buildVoxelBladeMesh() {
+      const grp = new THREE.Group();
+      const core = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.16, 1.55),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.8, roughness: 0.2 })
+      );
+      core.castShadow = true;
+      const edge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.12, 1.75),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfef08a, emissiveIntensity: 0.45, roughness: 0.15 })
+      );
+      edge.position.set(0.16, 0.02, 0.08);
+      edge.castShadow = true;
+      const guard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.24, 0.24),
+        new THREE.MeshLambertMaterial({ color: 0x1e293b })
+      );
+      guard.position.set(0, 0, -0.62);
+      const aura = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.10, 1.92),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.32 })
+      );
+      grp.add(core, edge, guard, aura);
+      return grp;
+    }
+
+    function syncRemoteBlades(rp, bladesLv) {
+      if (!rp.blades) rp.blades = [];
+      const targetCount = bladesLv > 0 ? 1 + bladesLv : 0;
+      if (rp.blades.length === targetCount) return;
+      rp.blades.forEach(b => scene.remove(b));
+      rp.blades = [];
+      for (let i = 0; i < targetCount; i++) {
+        const blade = buildVoxelBladeMesh();
+        scene.add(blade);
+        rp.blades.push(blade);
+      }
+      rp.bladesLv = bladesLv;
+    }
+
+    function startGame() {
+      document.getElementById("lobby-view").classList.add("hidden");
+      document.getElementById("game-view").classList.remove("hidden");
+      document.getElementById("gameover-modal").classList.add("hidden");
+      document.getElementById("levelup-modal").classList.add("hidden");
+
+      Object.values(worldState.lobbyAvatars).forEach(la => scene.remove(la.rig.root));
+      worldState.lobbyAvatars = {};
+
+      clearCombatEntities();
+      state.inGame = true;
+      camOrbit.dist = 24;
+      camOrbit.pitch = 0.72;
+      updateLobbyPresence("對戰中");
+
+      const cls = CLASSES[state.selectedClass];
+      const p = worldState.player;
+      p.x = 0; p.z = 0; p.y = getTerrainHeight(0, 0); p.vy = 0; p.grounded = true;
+      p.hp = cls.hp; p.maxHp = cls.hp; p.speed = cls.speed;
+      p.xp = 0; p.nextXp = 12; p.level = 1;
+      p.kills = 0; p.score = 0;
+      p.skillCdLeft = 0; p.shieldTime = 0; p.stealthTime = 0; p.invulnTime = 0; p.levelUpInvuln = false; p.hitFlash = 0;
+      p.alive = true;
+      rebuildPlayerCharacter();
+
+      worldState.elapsed = 0;
+      worldState.spawnTimer = 0;
+      worldState.zoneRadius = 45;
+      worldState.isHost = true;
+      worldState.zoneRing.visible = !state.isSoloSession && state.selectedMode === "royale";
+      worldState.zoneRing.scale.set(1, 1, 1);
+      document.getElementById("hud-zone-box").classList.toggle("hidden", state.isSoloSession || state.selectedMode !== "royale");
+
+      worldState.weapons = { [state.selectedWeapon]: { level: 1, cd: 0 } };
+      worldState.pendingLevelUp = null;
+      worldState.levelUpTimer = 0;
+
+      if (!state.isSoloSession && state.selectedMode === "royale") {
+        const rivalNames = ["暗影方塊", "烈焰體素", "鑽石獵人"];
+        const rivalClasses = ["assassin", "mage", "ranger"];
+        for (let i = 0; i < 3; i++) {
+          const ang = (i / 3) * Math.PI * 2 + 0.5;
+          const rx = Math.cos(ang) * 26;
+          const rz = Math.sin(ang) * 26;
+          const rig = buildArticulatedCharacter(rivalClasses[i], `Lv.1 ${rivalNames[i]}`);
+          rig.root.position.set(rx, getTerrainHeight(rx, rz), rz);
+          scene.add(rig.root);
+          worldState.aiRivals.push({
+            id: "bot-" + i, name: rivalNames[i],
+            x: rx, z: rz, hp: 130, maxHp: 130, speed: 6.2,
+            hitFlash: 0, alive: true, rig
+          });
+        }
+      }
+
+      if (state.isOnline && !state.isSoloSession) {
+        const roomRef = ref(db, `rooms/${state.roomId}/players`);
+        const myRoomRef = ref(db, `rooms/${state.roomId}/players/${state.uid}`);
+        onDisconnect(myRoomRef).remove();
+
+        roomUnsub = onValue(roomRef, (snap) => {
+          const all = snap.val() || {};
+          const aliveUids = Object.values(all).filter(x => x.alive !== false).map(x => x.uid).filter(Boolean).sort();
+          worldState.isHost = aliveUids.length === 0 || aliveUids[0] === state.uid;
+          document.getElementById("hud-sync-role").textContent = worldState.isHost ? "📡 房主同步怪物與特效" : "📡 同步隊友彈幕與怪物";
+
+          Object.keys(worldState.remotePlayers).forEach(uid => {
+            if (!all[uid]) {
+              scene.remove(worldState.remotePlayers[uid].rig.root);
+              if (worldState.remotePlayers[uid].blades) {
+                worldState.remotePlayers[uid].blades.forEach(b => scene.remove(b));
+              }
+              delete worldState.remotePlayers[uid];
+            }
+          });
+          Object.entries(all).forEach(([uid, pData]) => {
+            if (uid === state.uid) return;
+            if (pData.deviceId && pData.deviceId === state.deviceId) {
+              set(ref(db, `rooms/${state.roomId}/players/${uid}`), null).catch(() => {});
+              return;
+            }
+            let rp = worldState.remotePlayers[uid];
+            const label = `Lv.${pData.level || 1} ${pData.nickname || "隊友"}`;
+            if (!rp || rp.label !== label) {
+              if (rp) {
+                scene.remove(rp.rig.root);
+                if (rp.blades) rp.blades.forEach(b => scene.remove(b));
+              }
+              const rig = buildArticulatedCharacter(pData.classId || "warrior", label);
+              scene.add(rig.root);
+              rp = { rig, data: pData, label, prevHp: pData.hp || 100, hitFlash: 0, blades: [], bladesLv: 0, prevX: pData.x || 0, prevZ: pData.z || 0, lastMoveAt: 0, animTime: 0 };
+              worldState.remotePlayers[uid] = rp;
+            } else {
+              if (pData.hp < rp.prevHp) {
+                rp.hitFlash = 0.2;
+                spawnHitSparks(pData.x || 0, pData.y || 0, pData.z || 0, 0xef4444);
+              }
+              if (Math.hypot((pData.x || 0) - rp.prevX, (pData.z || 0) - rp.prevZ) > 0.02) {
+                rp.lastMoveAt = performance.now();
+              }
+              rp.prevX = pData.x || 0;
+              rp.prevZ = pData.z || 0;
+              rp.prevHp = pData.hp;
+              rp.data = pData;
+            }
+            rp.rig.root.visible = pData.alive !== false;
+            rp.rig.root.position.set(pData.x || 0, pData.y || 0, pData.z || 0);
+            rp.rig.bodyPivot.rotation.y = pData.facing || 0;
+            updateRigHpBar(rp.rig, pData.hp || 100, pData.maxHp || 100);
+            syncRemoteBlades(rp, pData.bladesLv || 0);
+          });
+        });
+
+        monstersUnsub = onValue(ref(db, `rooms/${state.roomId}/monsters`), (snap) => {
+          if (worldState.isHost || !state.inGame) return;
+          const mMap = snap.val() || {};
+          const incomingIds = new Set(Object.keys(mMap));
+
+          for (let i = worldState.monsters.length - 1; i >= 0; i--) {
+            if (!incomingIds.has(worldState.monsters[i].id)) {
+              scene.remove(worldState.monsters[i].mesh.group);
+              worldState.monsters.splice(i, 1);
+            }
+          }
+
+          Object.entries(mMap).forEach(([mid, md]) => {
+            let m = worldState.monsters.find(x => x.id === mid);
+            if (!m) {
+              const mesh = createMonsterMesh(md.t || "slime");
+              mesh.group.position.set(md.x, getTerrainHeight(md.x, md.z), md.z);
+              scene.add(mesh.group);
+              m = {
+                id: mid, x: md.x, z: md.z, targetX: md.x, targetZ: md.z,
+                type: md.t || "slime", hp: md.hp, maxHp: md.mhp,
+                speed: md.t === "goblin" ? 5.2 : md.t === "slime" ? 4.0 : 2.7,
+                radius: md.t === "golem" ? 1.4 : 0.85,
+                xpVal: md.t === "golem" ? 12 : md.t === "goblin" ? 4 : 2,
+                scoreVal: md.t === "golem" ? 45 : md.t === "goblin" ? 18 : 10,
+                stun: md.s || 0, hitFlash: 0, dead: false, mesh, anim: 0
+              };
+              worldState.monsters.push(m);
+            } else {
+              if (md.hp < m.hp) m.hitFlash = 0.16;
+              m.targetX = md.x;
+              m.targetZ = md.z;
+              m.hp = md.hp;
+              m.stun = md.s || 0;
+              if (m.hp < m.maxHp) {
+                m.mesh.hpBg.visible = true;
+                m.mesh.hpFill.scale.x = Math.max(0.01, m.hp / m.maxHp);
+              }
+            }
+          });
+        });
+
+        vfxUnsub = onValue(query(ref(db, `rooms/${state.roomId}/vfx`), limitToLast(35)), (snap) => {
+          if (!state.inGame) return;
+          const vMap = snap.val() || {};
+          Object.entries(vMap).forEach(([vid, ev]) => {
+            if (worldState.seenVfxIds.has(vid)) return;
+            worldState.seenVfxIds.add(vid);
+            if (ev.uid === state.uid || Date.now() - (ev.ts || 0) > 3000) return;
+
+            if (ev.kind === "proj") {
+              const style = ev.style || "arrows";
+              const count = Math.min(8, ev.count || 1);
+              if (ev.ang !== undefined && ev.speed !== undefined) {
+                const spread = style === "missiles" ? 0.35 : 0.16;
+                for (let i = 0; i < count; i++) {
+                  const a = ev.ang + (i - (count - 1) / 2) * spread;
+                  spawnProjectile(ev.x, ev.y, ev.z, Math.cos(a) * ev.speed, Math.sin(a) * ev.speed, 0, ev.color, 1, !!ev.homing, 0, 0.35, true, style);
+                }
+              } else {
+                spawnProjectile(ev.x, ev.y, ev.z, ev.vx, ev.vz, 0, ev.color, 1, !!ev.homing, 0, 0.35, true, style);
+              }
+            } else if (ev.kind === "skill") {
+              spawnSkillShockwave(ev.x, ev.y, ev.z, ev.color || 0x38bdf8);
+              spawnHitSparks(ev.x, ev.y, ev.z, ev.color || 0x38bdf8, 8);
+            } else if (ev.kind === "bolt") {
+              spawnLightningBolt(ev.x1, ev.y1, ev.z1, ev.x2, ev.y2, ev.z2, ev.color || 0xfacc15);
+            } else if (ev.kind === "meteor") {
+              spawnMeteorStrike(ev.x, ev.z, 0, ev.lvl || 1, true);
+            }
+          });
+        });
+      } else {
+        document.getElementById("hud-sync-role").textContent = "🎮 單人模式";
+      }
+
+      document.getElementById("hud-mode-label").textContent = state.isSoloSession ? "單人模式" : state.selectedMode === "royale" ? "方塊大亂鬥" : "共鬥模式";
+      document.getElementById("hud-seed-label").textContent = "♾️ 迴圈地圖";
+      updateWeaponsHUD();
+      syncOrbitBlades();
+    }
+
+    function exitGameToLobby() {
+      state.inGame = false;
+      camOrbit.dist = 11;
+      camOrbit.pitch = 0.45;
+      clearCombatEntities();
+      worldState.zoneRing.visible = false;
+      if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+      if (monstersUnsub) { monstersUnsub(); monstersUnsub = null; }
+      if (vfxUnsub) { vfxUnsub(); vfxUnsub = null; }
+      if (state.isOnline && state.uid && !state.isSoloSession && state.roomId) {
+        const rid = state.roomId;
+        (async () => {
+          try {
+            await set(ref(db, `rooms/${rid}/players/${state.uid}`), null);
+            await set(ref(db, `rooms_meta/${rid}/members/${state.uid}`), null);
+            const [pSnap, mSnap] = await Promise.all([
+              get(ref(db, `rooms/${rid}/players`)),
+              get(ref(db, `rooms_meta/${rid}/members`))
+            ]);
+            const pCount = pSnap.exists() ? Object.keys(pSnap.val() || {}).length : 0;
+            const mCount = mSnap.exists() ? Object.keys(mSnap.val() || {}).length : 0;
+            if (pCount === 0 && mCount === 0) {
+              await set(ref(db, `rooms_meta/${rid}`), null);
+              await set(ref(db, `rooms/${rid}`), null);
+            }
+          } catch (_) {}
+        })();
+      }
+      worldState.player.alive = true;
+      worldState.player.hp = worldState.player.maxHp;
+      rebuildPlayerCharacter();
+      document.getElementById("game-view").classList.add("hidden");
+      document.getElementById("lobby-view").classList.remove("hidden");
+      updateLobbyPresence("大廳");
+    }
+
+    function triggerClassSkill() {
+      const p = worldState.player;
+      if (!p.alive || p.skillCdLeft > 0) return;
+      const cls = CLASSES[state.selectedClass];
+      p.skillCdLeft = cls.skillCd * (1 - cls.cdr);
+      playSfx("skill");
+      spawnSkillShockwave(p.x, p.y, p.z, cls.color);
+      broadcastVfx({ kind: "skill", x: p.x, y: p.y, z: p.z, color: cls.color });
+
+      if (cls.id === "warrior") {
+        p.shieldTime = 3.0;
+        p.invulnTime = 0.6;
+        p.vy = 7.0; p.grounded = false;
+        worldState.monsters.forEach(m => {
+          const d = Math.hypot(m.x - p.x, m.z - p.z);
+          if (d < 5.5) damageMonster(m, 35, p.x, p.z);
+        });
+        showToast("🛡️ 旋風衝鋒＋護盾！", "info");
+      } else if (cls.id === "ranger") {
+        p.invulnTime = 0.5;
+        p.vy = 9.0; p.grounded = false;
+        p.x = clampArena(p.x - Math.sin(p.facing) * 6);
+        p.z = clampArena(p.z - Math.cos(p.facing) * 6);
+        showToast("🏹 後跳滑翔！", "info");
+      } else if (cls.id === "mage") {
+        p.x = clampArena(p.x + Math.sin(p.facing) * 9);
+        p.z = clampArena(p.z + Math.cos(p.facing) * 9);
+        p.invulnTime = 0.4;
+        showToast("🔮 閃現傳送！", "info");
+      } else if (cls.id === "assassin") {
+        p.stealthTime = 2.5;
+        showToast("🗡️ 煙霧隱身！", "info");
+      }
+    }
+
+    function clampArena(v) {
+      return wrapCoord(v);
+    }
+
+    function syncOrbitBlades() {
+      worldState.bladeMeshes.forEach(m => scene.remove(m));
+      worldState.bladeMeshes = [];
+      const bWp = worldState.weapons.blades;
+      if (!bWp) return;
+      const count = 1 + bWp.level;
+      for (let i = 0; i < count; i++) {
+        const blade = buildVoxelBladeMesh();
+        scene.add(blade);
+        worldState.bladeMeshes.push(blade);
+      }
+    }
+
+    function updateWeaponsHUD() {
+      const box = document.getElementById("hud-weapons");
+      box.innerHTML = "";
+      Object.entries(worldState.weapons).forEach(([id, data]) => {
+        const w = WEAPONS[id];
+        const tag = document.createElement("div");
+        tag.className = "bg-slate-900/90 border border-slate-700 px-2.5 py-1 rounded-lg text-sm font-bold text-white flex items-center gap-1";
+        tag.innerHTML = `<span>${w.icon}</span><span class="text-cyan-300">Lv.${data.level}</span>`;
+        box.appendChild(tag);
+      });
+    }
+
+    function findNearestTarget(px, pz) {
+      let best = null;
+      let bestDist = Infinity;
+
+      if (!state.isSoloSession && state.selectedMode === "royale") {
+        Object.values(worldState.remotePlayers).forEach(rp => {
+          if (rp.data.alive === false) return;
+          const d = Math.hypot((rp.data.x || 0) - px, (rp.data.z || 0) - pz);
+          if (d < 24 && d < bestDist) {
+            bestDist = d;
+            best = { x: rp.data.x, z: rp.data.z, isPlayer: true, ref: rp };
+          }
+        });
+        worldState.aiRivals.forEach(bot => {
+          if (!bot.alive) return;
+          const d = Math.hypot(bot.x - px, bot.z - pz);
+          if (d < 24 && d < bestDist) {
+            bestDist = d;
+            best = { x: bot.x, z: bot.z, isBot: true, ref: bot };
+          }
+        });
+        if (best) return best;
+      }
+
+      for (const m of worldState.monsters) {
+        const d = Math.hypot(m.x - px, m.z - pz);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { x: m.x, z: m.z, isMonster: true, ref: m };
+        }
+      }
+      return best;
+    }
+
+    function spawnProjectile(x, y, z, vx, vz, dmg, colorHex, pierce = 1, homing = false, bounce = 0, radius = 0.35, visualOnly = false, style = "arrows") {
+      const grp = new THREE.Group();
+      const stdMat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.95,
+        roughness: 0.2
+      });
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const auraMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.36 });
+
+      if (style === "missiles") {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.15, radius * 1.15, radius * 1.15), stdMat);
+        body.castShadow = true;
+        const core = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.65, radius * 0.65, radius * 1.6), coreMat);
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.75, radius * 0.4, radius * 0.4), stdMat);
+        const aura = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.85, radius * 1.85, radius * 1.85), auraMat);
+        grp.add(body, core, fin, aura);
+      } else {
+        const shaft = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.72, radius * 0.72, radius * 2.1), stdMat);
+        shaft.castShadow = true;
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.46, radius * 0.46, radius * 0.8), coreMat);
+        tip.position.z = radius * 1.0;
+        const wake = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.25, radius * 0.42, radius * 1.4), auraMat);
+        wake.position.z = -radius * 0.4;
+        grp.add(shaft, tip, wake);
+        grp.rotation.y = Math.atan2(vx, vz);
+      }
+
+      let hasLight = false;
+      if (worldState.activeVfxLights < 6) {
+        const pLight = new THREE.PointLight(colorHex, 1.35, 6);
+        grp.add(pLight);
+        worldState.activeVfxLights++;
+        hasLight = true;
+      }
+
+      grp.position.set(x, y + 0.9, z);
+      scene.add(grp);
+      worldState.projectiles.push({
+        x, y: y + 0.9, z, vx, vz, dmg, pierce, homing, bounce,
+        life: 2.2, hitIds: new Set(), mesh: grp, visualOnly, style,
+        colorHex, trailCd: 0.03, hasLight
+      });
+    }
+
+    function applyDamageToLocalPlayer(dmg, fromX, fromZ) {
+      const p = worldState.player;
+      if (!p.alive || p.invulnTime > 0 || p.shieldTime > 0 || p.levelUpInvuln) return;
+      p.hp -= dmg;
+      p.hitFlash = 0.18;
+      p.invulnTime = 0.25;
+      const dx = p.x - fromX;
+      const dz = p.z - fromZ;
+      const d = Math.hypot(dx, dz) || 1;
+      p.kbx = (dx / d) * 8;
+      p.kbz = (dz / d) * 8;
+      playSfx("hit");
+      spawnHitSparks(p.x, p.y, p.z, 0xef4444);
+      updateRigHpBar(playerRig, p.hp, p.maxHp);
+      if (p.hp <= 0) endMatch(false);
+    }
+
+    function damageMonster(m, rawDmg, srcX = worldState.player.x, srcZ = worldState.player.z) {
+      const cls = CLASSES[state.selectedClass];
+      const isCrit = Math.random() < cls.crit;
+      const dist = Math.hypot(m.x - worldState.player.x, m.z - worldState.player.z);
+      const closeMult = dist < 5.5 ? cls.closeBonus : 1;
+      const dmg = rawDmg * closeMult * (isCrit ? 2 : 1);
+      m.hp -= dmg;
+      m.hitFlash = 0.16;
+      const dx = m.x - srcX;
+      const dz = m.z - srcZ;
+      const d = Math.hypot(dx, dz) || 1;
+      if (worldState.isHost) {
+        m.x = clampArena(m.x + (dx / d) * 0.45);
+        m.z = clampArena(m.z + (dz / d) * 0.45);
+      }
+      spawnHitSparks(m.x, getTerrainHeight(m.x, m.z), m.z, isCrit ? 0xfacc15 : 0xffffff);
+      m.mesh.hpBg.visible = true;
+      m.mesh.hpFill.scale.x = Math.max(0.01, m.hp / m.maxHp);
+
+      if (m.hp <= 0 && !m.dead) {
+        m.dead = true;
+        scene.remove(m.mesh.group);
+        worldState.player.kills += 1;
+        worldState.player.score += m.scoreVal;
+        if (cls.healOnKill > 0) {
+          worldState.player.hp = Math.min(worldState.player.maxHp, worldState.player.hp + cls.healOnKill);
+        }
+        if (worldState.gems.length < 300) {
+          worldState.gems.push({ x: m.x, y: getTerrainHeight(m.x, m.z), z: m.z, val: m.xpVal });
+        }
+      }
+    }
+
+    function triggerLevelUp() {
+      const p = worldState.player;
+      p.level += 1;
+      p.xp -= p.nextXp;
+      p.nextXp = Math.floor(p.nextXp * 1.35 + 8);
+      playSfx("levelup");
+      rebuildPlayerCharacter();
+
+      const pool = [];
+      Object.keys(WEAPONS).forEach(wid => {
+        const cur = worldState.weapons[wid];
+        const w = WEAPONS[wid];
+        pool.push({
+          type: "weapon", wid,
+          title: cur ? `${w.icon} ${w.name} Lv.${cur.level + 1}` : `${w.icon} 解鎖：${w.name}`,
+          desc: cur ? "強化彈幕數量、傷害與特殊效果" : w.desc
+        });
+      });
+      pool.push({ type: "heal", title: "🍜 深夜宵夜泡麵", desc: "立即回復 40% 最大生命並增加 15 點最大 HP" });
+      pool.push({ type: "speed", title: "🚀 搶頭香加速", desc: "移動速度永久提升 10%" });
+
+      pool.sort(() => Math.random() - 0.5);
+      const choices = pool.slice(0, 3);
+      worldState.pendingLevelUp = true;
+      worldState.levelUpTimer = 5.0;
+      worldState.player.levelUpInvuln = true;
+      worldState.upgradeChoices = choices;
+      const cdEl = document.getElementById("levelup-countdown");
+      if (cdEl) {
+        cdEl.textContent = "5s";
+        cdEl.className = "text-sm font-black px-2.5 py-0.5 rounded-lg bg-amber-500 text-slate-950 font-mono";
+      }
+      const invBadge = document.getElementById("levelup-invuln-badge");
+      if (invBadge) {
+        invBadge.textContent = "🛡️ 無敵保護中";
+        invBadge.className = "text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-500/50";
+      }
+
+      const container = document.getElementById("levelup-choices");
+      container.innerHTML = "";
+      choices.forEach((ch, i) => {
+        const btn = document.createElement("button");
+        btn.className = "voxel-card rounded-xl p-3 text-left hover:border-cyan-400 bg-slate-900/65 hover:bg-slate-800/75";
+        btn.innerHTML = `
+          <div class="text-sm font-black text-cyan-300 mb-1">[${i + 1}] ${ch.title}</div>
+          <div class="text-xs text-slate-300">${ch.desc}</div>
+        `;
+        btn.addEventListener("click", () => selectUpgradeChoice(i));
+        container.appendChild(btn);
+      });
+      document.getElementById("levelup-modal").classList.remove("hidden");
+    }
+
+    function selectUpgradeChoice(idx) {
+      if (!worldState.pendingLevelUp) return;
+      const ch = worldState.upgradeChoices[idx];
+      if (!ch) return;
+
+      if (ch.type === "weapon") {
+        if (!worldState.weapons[ch.wid]) worldState.weapons[ch.wid] = { level: 1, cd: 0 };
+        else worldState.weapons[ch.wid].level += 1;
+        if (ch.wid === "blades") syncOrbitBlades();
+        updateWeaponsHUD();
+      } else if (ch.type === "heal") {
+        worldState.player.maxHp += 15;
+        worldState.player.hp = Math.min(worldState.player.maxHp, worldState.player.hp + worldState.player.maxHp * 0.4);
+      } else if (ch.type === "speed") {
+        worldState.player.speed *= 1.1;
+      }
+
+      worldState.pendingLevelUp = null;
+      worldState.levelUpTimer = 0;
+      worldState.player.levelUpInvuln = false;
+      document.getElementById("levelup-modal").classList.add("hidden");
+    }
+
+    async function endMatch(victory = false) {
+      if (!worldState.player.alive && !victory) return;
+      worldState.player.alive = false;
+      const p = worldState.player;
+      const finalScore = Math.floor(p.score + worldState.elapsed * 5 + (victory ? 500 : 0));
+      state.totalScore += finalScore;
+      const rank = getRankByScore(state.totalScore);
+
+      await syncUserProfile();
+      updateProfileUI();
+
+      if (state.isSoloSession) {
+        const lbEntry = {
+          uid: state.uid || "local",
+          nickname: state.nickname,
+          rank: rank.name,
+          survivalTime: Number(worldState.elapsed.toFixed(1)),
+          kills: p.kills,
+          score: finalScore,
+          updatedAt: Date.now()
+        };
+        if (state.isOnline && state.uid) {
+          try {
+            const lbRef = ref(db, `leaderboards/solo_survival/${state.uid}`);
+            const prevSnap = await get(lbRef);
+            const prevBest = prevSnap.exists() ? Number(prevSnap.val().survivalTime || 0) : 0;
+            if (lbEntry.survivalTime >= prevBest) {
+              await set(lbRef, lbEntry);
+            }
+          } catch (_) {}
+        } else {
+          saveLocalSoloLeaderboard(lbEntry);
+        }
+      }
+
+      const mins = String(Math.floor(worldState.elapsed / 60)).padStart(2, "0");
+      const secs = String(Math.floor(worldState.elapsed % 60)).padStart(2, "0");
+      document.getElementById("gameover-title").textContent = victory ? "🏆 吃雞勝利！" : "💀 戰敗結算";
+      document.getElementById("gameover-subtitle").textContent = victory ? "你是最後存活的體素倖存者！" : "再接再厲，累積更多積分衝擊牌位！";
+      document.getElementById("res-time").textContent = `${mins}:${secs}`;
+      document.getElementById("res-kills").textContent = p.kills;
+      document.getElementById("res-score").textContent = `+${finalScore}`;
+      document.getElementById("res-rank").textContent = `${rank.name} (${state.totalScore} 分)`;
+      document.getElementById("gameover-modal").classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // 9. UNIFIED WORLD TICK
+    // =========================================================================
+    function worldTick(now) {
+      const dt = Math.min(0.05, (now - worldState.lastTime) / 1000);
+      worldState.lastTime = now;
+      const p = worldState.player;
+      const cls = CLASSES[state.selectedClass];
+
+      if (keys["KeyQ"]) camOrbit.yaw += 2.2 * dt;
+      if (keys["KeyR"]) camOrbit.yaw -= 2.2 * dt;
+
+      if (p.alive) {
+        const rightIn = (keys["KeyD"] || keys["ArrowRight"] ? 1 : 0) - (keys["KeyA"] || keys["ArrowLeft"] ? 1 : 0) + joy.dx;
+        const fwdIn = (keys["KeyW"] || keys["ArrowUp"] ? 1 : 0) - (keys["KeyS"] || keys["ArrowDown"] ? 1 : 0) - joy.dz;
+        const inLen = Math.hypot(rightIn, fwdIn);
+
+        let speedMult = p.stealthTime > 0 ? 1.35 : 1.0;
+        for (const wf of worldState.windFields) {
+          if (Math.hypot(p.x - wf.x, p.z - wf.z) < wf.r) { speedMult *= 1.45; break; }
+        }
+
+        const isMoving = inLen > 0.05;
+        if (isMoving) {
+          p.stationaryTime = 0;
+          const nRight = rightIn / inLen;
+          const nFwd = fwdIn / inLen;
+          const cosY = Math.cos(camOrbit.yaw);
+          const sinY = Math.sin(camOrbit.yaw);
+          const vx = (nRight * cosY - nFwd * sinY) * cls.speed * speedMult;
+          const vz = (-nRight * sinY - nFwd * cosY) * cls.speed * speedMult;
+          p.facing = Math.atan2(vx, vz);
+
+          const nx = clampArena(p.x + vx * dt);
+          const nz = clampArena(p.z + vz * dt);
+          let blocked = false;
+          for (const ob of worldState.obstacles) {
+            if (Math.hypot(nx - ob.x, nz - ob.z) < ob.r + 0.45) { blocked = true; break; }
+          }
+          const targetGroundY = getTerrainHeight(nx, nz);
+          if (!blocked && (targetGroundY <= p.y + 0.65)) {
+            p.x = nx; p.z = nz;
+          }
+        } else {
+          p.stationaryTime += dt;
+        }
+
+        if (Math.abs(p.kbx) > 0.05 || Math.abs(p.kbz) > 0.05) {
+          p.x = clampArena(p.x + p.kbx * dt);
+          p.z = clampArena(p.z + p.kbz * dt);
+          p.kbx *= 0.85;
+          p.kbz *= 0.85;
+        }
+
+        const groundY = getTerrainHeight(p.x, p.z);
+        p.vy -= 28 * dt;
+        p.y += p.vy * dt;
+        if (p.y <= groundY) {
+          p.y = groundY;
+          p.vy = 0;
+          p.grounded = true;
+        } else {
+          p.grounded = false;
+        }
+
+        p.skillCdLeft = Math.max(0, p.skillCdLeft - dt);
+        p.shieldTime = Math.max(0, p.shieldTime - dt);
+        p.stealthTime = Math.max(0, p.stealthTime - dt);
+        p.invulnTime = Math.max(0, p.invulnTime - dt);
+        if (worldState.pendingLevelUp && p.levelUpInvuln) {
+          worldState.levelUpTimer = Math.max(0, worldState.levelUpTimer - dt);
+          const cdEl = document.getElementById("levelup-countdown");
+          if (cdEl) cdEl.textContent = `${Math.ceil(worldState.levelUpTimer)}s`;
+          if (worldState.levelUpTimer <= 0) {
+            p.levelUpInvuln = false;
+            if (cdEl) {
+              cdEl.textContent = "0s";
+              cdEl.className = "text-sm font-black px-2.5 py-0.5 rounded-lg bg-rose-500 text-white font-mono";
+            }
+            const invBadge = document.getElementById("levelup-invuln-badge");
+            if (invBadge) {
+              invBadge.textContent = "⚠️ 無敵結束";
+              invBadge.className = "text-xs font-bold px-2 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/50";
+            }
+          }
+        }
+        if (p.hitFlash > 0) p.hitFlash -= dt;
+
+        if (worldState.sunLight) {
+        worldState.sunLight.position.set(p.x + 24, p.y + 42, p.z + 20);
+        worldState.sunLight.target.position.set(p.x, p.y, p.z);
+        worldState.sunLight.target.updateMatrixWorld();
+      }
+      if (worldState.sunGroup) {
+        worldState.sunGroup.position.set(p.x + 85, p.y + 95, p.z + 70);
+      }
+
+      if (playerRig) {
+          playerRig.root.position.set(p.x, p.y, p.z);
+          playerRig.bodyPivot.rotation.y = p.facing;
+          playerRig.root.visible = p.stealthTime > 0 ? Math.floor(now * 0.012) % 2 === 0 : true;
+          playerRig.shadow.position.y = Math.max(0.04, groundY - p.y + 0.04);
+          playerRig.uiGroup.lookAt(camera.position);
+          setGroupHitFlash(playerRig.bodyPivot, p.hitFlash > 0);
+          updateRigHpBar(playerRig, p.hp, p.maxHp);
+
+          if (!p.grounded) {
+            playerRig.legL.rotation.x = -0.55;
+            playerRig.legR.rotation.x = 0.55;
+            playerRig.armL.rotation.x = -0.8;
+            playerRig.armR.rotation.x = -0.8;
+          } else if (isMoving) {
+            p.animTime += dt * 13;
+            const swing = Math.sin(p.animTime) * 0.75;
+            playerRig.legL.rotation.x = swing;
+            playerRig.legR.rotation.x = -swing;
+            playerRig.armL.rotation.x = -swing * 0.85;
+            playerRig.armR.rotation.x = swing * 0.85;
+            playerRig.bodyPivot.position.y = Math.abs(Math.sin(p.animTime)) * 0.12;
+          } else {
+            p.animTime += dt * 2.5;
+            playerRig.legL.rotation.x = 0;
+            playerRig.legR.rotation.x = 0;
+            playerRig.armL.rotation.x = Math.sin(p.animTime) * 0.06;
+            playerRig.armR.rotation.x = -Math.sin(p.animTime) * 0.06;
+            playerRig.bodyPivot.position.y = 0;
+          }
+        }
+
+        const horizDist = Math.cos(camOrbit.pitch) * camOrbit.dist;
+        const vertDist = Math.sin(camOrbit.pitch) * camOrbit.dist;
+        const targetCamPos = new THREE.Vector3(
+          p.x + Math.sin(camOrbit.yaw) * horizDist,
+          p.y + vertDist + 1.2,
+          p.z + Math.cos(camOrbit.yaw) * horizDist
+        );
+        camera.position.lerp(targetCamPos, 0.2);
+        camera.lookAt(p.x, p.y + 1.2, p.z);
+
+        // Lobby 3D Position Sync (send while moving/jumping AND immediately when stopping)
+        const activeMotion = isMoving || !p.grounded;
+        const justStopped = worldState.wasLobbyActive && !activeMotion;
+        if (!state.inGame && state.isOnline && ((activeMotion && now - worldState.lastLobbySync > 120) || justStopped)) {
+          worldState.lastLobbySync = now;
+          worldState.wasLobbyActive = activeMotion;
+          update(ref(db, `lobby/players/${state.uid}`), {
+            lastSeen: Date.now(),
+            classId: state.selectedClass,
+            level: p.level,
+            x: Number(p.x.toFixed(2)),
+            y: Number(p.y.toFixed(2)),
+            z: Number(p.z.toFixed(2)),
+            facing: Number(p.facing.toFixed(2)),
+            isMoving,
+            grounded: p.grounded,
+            hp: Math.round(p.hp),
+            maxHp: p.maxHp
+          }).catch(() => {});
+        }
+      }
+
+      if (!state.inGame) {
+        Object.values(worldState.lobbyAvatars).forEach(la => {
+          const r = la.rig.root;
+          r.position.x += (la.targetX - r.position.x) * 0.25;
+          r.position.y += (la.targetY - r.position.y) * 0.25;
+          r.position.z += (la.targetZ - r.position.z) * 0.25;
+          la.rig.bodyPivot.rotation.y = la.facing;
+          la.rig.uiGroup.lookAt(camera.position);
+          const laMoving = la.isMoving && (now - (la.lastMoveAt || 0) < 450);
+          if (!la.grounded) {
+            la.rig.legL.rotation.x = -0.55;
+            la.rig.legR.rotation.x = 0.55;
+            la.rig.armL.rotation.x = -0.8;
+            la.rig.armR.rotation.x = -0.8;
+          } else if (laMoving) {
+            la.animTime += dt * 13;
+            const swing = Math.sin(la.animTime) * 0.75;
+            la.rig.legL.rotation.x = swing;
+            la.rig.legR.rotation.x = -swing;
+            la.rig.armL.rotation.x = -swing * 0.85;
+            la.rig.armR.rotation.x = swing * 0.85;
+            la.rig.bodyPivot.position.y = Math.abs(Math.sin(la.animTime)) * 0.12;
+          } else {
+            la.rig.legL.rotation.x = 0;
+            la.rig.legR.rotation.x = 0;
+            la.rig.armL.rotation.x = 0;
+            la.rig.armR.rotation.x = 0;
+            la.rig.bodyPivot.position.y = 0;
+          }
+        });
+      }
+
+      for (let i = worldState.sparks.length - 1; i >= 0; i--) {
+        const sp = worldState.sparks[i];
+        sp.life -= dt;
+        sp.vy -= 18 * dt;
+        sp.mesh.position.x += sp.vx * dt;
+        sp.mesh.position.y += sp.vy * dt;
+        sp.mesh.position.z += sp.vz * dt;
+        const sc = Math.max(0.1, sp.life / (sp.maxLife || 0.34));
+        sp.mesh.scale.setScalar(sc);
+        if (sp.life <= 0) {
+          scene.remove(sp.mesh);
+          worldState.sparks.splice(i, 1);
+        }
+      }
+
+      for (let i = worldState.trails.length - 1; i >= 0; i--) {
+        const tr = worldState.trails[i];
+        tr.life -= dt;
+        const ratio = Math.max(0, tr.life / tr.maxLife);
+        tr.mesh.scale.setScalar(0.35 + ratio * 0.65);
+        tr.mesh.material.opacity = 0.6 * ratio;
+        if (tr.life <= 0) {
+          scene.remove(tr.mesh);
+          worldState.trails.splice(i, 1);
+        }
+      }
+
+      for (let i = worldState.shockwaves.length - 1; i >= 0; i--) {
+        const sw = worldState.shockwaves[i];
+        sw.life -= dt;
+        const prog = 1 - sw.life / sw.maxLife;
+        const s = 1 + prog * 4.8;
+        sw.mesh.scale.set(s, 1, s);
+        if (sw.innerMat) sw.innerMat.opacity = 0.9 * (1 - prog);
+        if (sw.outerMat) sw.outerMat.opacity = 0.72 * (1 - prog);
+        if (sw.life <= 0) {
+          scene.remove(sw.mesh);
+          worldState.shockwaves.splice(i, 1);
+        }
+      }
+
+      // 2. Active Combat Loop
+      if (state.inGame) {
+        worldState.elapsed += dt;
+
+        if (!state.isSoloSession && state.selectedMode === "royale" && p.alive) {
+          worldState.zoneRadius = Math.max(8, 45 - worldState.elapsed * 0.45);
+          const scale = worldState.zoneRadius / 45;
+          worldState.zoneRing.scale.set(scale, scale, 1);
+          document.getElementById("hud-zone-radius").textContent = Math.round(worldState.zoneRadius);
+          if (Math.hypot(p.x, p.z) > worldState.zoneRadius) {
+            p.hp -= 12 * dt;
+            if (p.hp <= 0) endMatch(false);
+          }
+          const aliveBots = worldState.aiRivals.filter(b => b.alive).length;
+          if (aliveBots === 0 && Object.keys(worldState.remotePlayers).length === 0 && worldState.elapsed > 5) {
+            endMatch(true);
+          }
+        }
+
+        if (p.alive) {
+          const cdrMult = 1 - cls.cdr;
+          const projSpdMult = cls.projSpeedBonus || 1.0;
+
+          Object.entries(worldState.weapons).forEach(([wid, wState]) => {
+            wState.cd -= dt;
+            if (wid === "blades") {
+              const radius = 2.6 + wState.level * 0.45;
+              const speed = 3.2 + wState.level * 0.3;
+              worldState.bladeMeshes.forEach((bm, idx) => {
+                const ang = worldState.elapsed * speed + (idx / worldState.bladeMeshes.length) * Math.PI * 2;
+                const bx = p.x + Math.cos(ang) * radius;
+                const bz = p.z + Math.sin(ang) * radius;
+                bm.position.set(bx, p.y + 0.9, bz);
+                bm.rotation.y = -ang;
+                for (const m of worldState.monsters) {
+                  if (Math.hypot(m.x - bx, m.z - bz) < 1.45) {
+                    damageMonster(m, (18 + wState.level * 8) * dt * 5, p.x, p.z);
+                  }
+                }
+              });
+              return;
+            }
+
+            if (wState.cd > 0) return;
+            const target = findNearestTarget(p.x, p.z);
+            if (!target) return;
+
+            if (wid === "arrows") {
+              const stationaryBonus = p.stationaryTime > 0.6 ? 0.72 : 1.0;
+              wState.cd = WEAPONS.arrows.baseCd * cdrMult * stationaryBonus;
+              const baseAng = Math.atan2(target.z - p.z, target.x - p.x);
+              const count = 1 + Math.floor(wState.level / 2);
+              const pierce = 1 + Math.floor(wState.level / 3);
+              for (let i = 0; i < count; i++) {
+                const ang = baseAng + (i - (count - 1) / 2) * 0.16;
+                const vx = Math.cos(ang) * 22 * projSpdMult;
+                const vz = Math.sin(ang) * 22 * projSpdMult;
+                spawnProjectile(p.x, p.y, p.z, vx, vz, 22 + wState.level * 6, 0x38bdf8, pierce, false, 0, 0.35, false, "arrows");
+              }
+              broadcastVfx({
+                kind: "proj", style: "arrows",
+                x: Number(p.x.toFixed(1)), y: Number(p.y.toFixed(1)), z: Number(p.z.toFixed(1)),
+                ang: Number(baseAng.toFixed(3)), speed: Number((22 * projSpdMult).toFixed(1)),
+                count, color: 0x38bdf8
+              });
+              playSfx("shoot");
+            } else if (wid === "missiles") {
+              wState.cd = WEAPONS.missiles.baseCd * cdrMult;
+              const count = wState.level >= 3 ? 2 : 1;
+              const baseAng = Math.atan2(target.z - p.z, target.x - p.x);
+              for (let i = 0; i < count; i++) {
+                const ang = baseAng + (i - (count - 1) / 2) * 0.35;
+                const vx = Math.cos(ang) * 15 * projSpdMult;
+                const vz = Math.sin(ang) * 15 * projSpdMult;
+                spawnProjectile(p.x, p.y, p.z, vx, vz, 26 + wState.level * 7, 0xc084fc, 1, true, wState.level, 0.38, false, "missiles");
+              }
+              broadcastVfx({
+                kind: "proj", style: "missiles", homing: true,
+                x: Number(p.x.toFixed(1)), y: Number(p.y.toFixed(1)), z: Number(p.z.toFixed(1)),
+                ang: Number(baseAng.toFixed(3)), speed: Number((15 * projSpdMult).toFixed(1)),
+                count, color: 0xc084fc
+              });
+              playSfx("shoot");
+            } else if (wid === "meteor") {
+              wState.cd = WEAPONS.meteor.baseCd * cdrMult;
+              const strikes = 1 + Math.floor(wState.level / 2);
+              for (let i = 0; i < strikes; i++) {
+                const tx = target.x + (i === 0 ? 0 : (Math.random() - 0.5) * 6);
+                const tz = target.z + (i === 0 ? 0 : (Math.random() - 0.5) * 6);
+                spawnMeteorStrike(tx, tz, 55 + wState.level * 15, wState.level, false);
+                if (i === 0) broadcastVfx({ kind: "meteor", x: Number(tx.toFixed(1)), z: Number(tz.toFixed(1)), lvl: wState.level });
+              }
+            } else if (wid === "lightning") {
+              wState.cd = WEAPONS.lightning.baseCd * cdrMult;
+              const chains = 1 + wState.level;
+              let curX = p.x, curY = p.y, curZ = p.z;
+              const hitSet = new Set();
+              for (let c = 0; c < chains; c++) {
+                let nearest = null, minD = 14;
+                for (const m of worldState.monsters) {
+                  if (hitSet.has(m)) continue;
+                  const d = Math.hypot(m.x - curX, m.z - curZ);
+                  if (d < minD) { minD = d; nearest = m; }
+                }
+                if (!nearest) break;
+                hitSet.add(nearest);
+                damageMonster(nearest, 28 + wState.level * 8, curX, curZ);
+                nearest.stun = 0.5;
+                const ny = getTerrainHeight(nearest.x, nearest.z);
+                spawnLightningBolt(curX, curY, curZ, nearest.x, ny, nearest.z, 0xfacc15);
+                broadcastVfx({ kind: "bolt", x1: curX, y1: curY, z1: curZ, x2: nearest.x, y2: ny, z2: nearest.z, color: 0xfacc15 });
+                curX = nearest.x; curY = ny; curZ = nearest.z;
+              }
+              if (wState.level >= 3) {
+                worldState.gems.forEach(g => {
+                  if (Math.hypot(g.x - p.x, g.z - p.z) < 15) g.magnetized = true;
+                });
+              }
+            }
+          });
+        }
+
+        if (worldState.isHost) {
+          worldState.spawnTimer -= dt;
+          if (worldState.spawnTimer <= 0 && worldState.monsters.length < 45) {
+            worldState.spawnTimer = Math.max(0.4, 1.0 - worldState.elapsed * 0.005);
+            const ang = Math.random() * Math.PI * 2;
+            const dist = 20 + Math.random() * 10;
+            const mx = clampArena(p.x + Math.cos(ang) * dist);
+            const mz = clampArena(p.z + Math.sin(ang) * dist);
+            const roll = Math.random();
+            const type = roll < 0.52 ? "slime" : roll < 0.85 ? "goblin" : "golem";
+            const scaleHp = 1 + worldState.elapsed * 0.015;
+            const maxHp = (type === "golem" ? 115 : type === "goblin" ? 42 : 25) * scaleHp;
+            const mesh = createMonsterMesh(type);
+            mesh.group.position.set(mx, getTerrainHeight(mx, mz), mz);
+            scene.add(mesh.group);
+            worldState.monsters.push({
+              id: "m" + (worldState.nextMonsterId++),
+              x: mx, z: mz, type, hp: maxHp, maxHp,
+              speed: type === "goblin" ? 5.2 : type === "slime" ? 4.0 : 2.7,
+              radius: type === "golem" ? 1.4 : 0.85,
+              xpVal: type === "golem" ? 12 : type === "goblin" ? 4 : 2,
+              scoreVal: type === "golem" ? 45 : type === "goblin" ? 18 : 10,
+              stun: 0, hitFlash: 0, dead: false, mesh, anim: Math.random() * 5
+            });
+          }
+        }
+
+        worldState.monsters = worldState.monsters.filter(m => !m.dead);
+        for (const m of worldState.monsters) {
+          const my = getTerrainHeight(m.x, m.z);
+          if (m.hitFlash > 0) m.hitFlash -= dt;
+          setGroupHitFlash(m.mesh.body, m.hitFlash > 0);
+
+          if (worldState.isHost) {
+            if (m.stun > 0) {
+              m.stun -= dt;
+            } else if (p.alive && p.stealthTime <= 0) {
+              const dx = p.x - m.x;
+              const dz = p.z - m.z;
+              const d = Math.hypot(dx, dz) || 1;
+              m.x += (dx / d) * m.speed * dt;
+              m.z += (dz / d) * m.speed * dt;
+              m.mesh.body.rotation.y = Math.atan2(dx, dz);
+            }
+          } else if (m.targetX !== undefined) {
+            const dx = m.targetX - m.x;
+            const dz = m.targetZ - m.z;
+            m.x += dx * 0.25;
+            m.z += dz * 0.25;
+            if (Math.hypot(dx, dz) > 0.02) m.mesh.body.rotation.y = Math.atan2(dx, dz);
+          }
+
+          m.anim += dt * (m.type === "slime" ? 7 : 9);
+          if (m.type === "slime") {
+            m.mesh.body.position.y = Math.abs(Math.sin(m.anim)) * 0.45;
+            m.mesh.body.scale.y = 0.85 + Math.abs(Math.sin(m.anim)) * 0.25;
+          } else {
+            m.mesh.body.position.y = Math.abs(Math.sin(m.anim)) * 0.12;
+          }
+
+          const dMe = Math.hypot(p.x - m.x, p.z - m.z);
+          if (dMe < m.radius + 0.5 && Math.abs(p.y - my) < 1.5 && p.alive) {
+            applyDamageToLocalPlayer(m.type === "golem" ? 18 : 10, m.x, m.z);
+          }
+
+          m.mesh.group.position.set(m.x, my, m.z);
+          if (m.mesh.hpBg.visible) m.mesh.hpBg.lookAt(camera.position);
+        }
+
+        if (state.isOnline && !state.isSoloSession && worldState.isHost && now - worldState.lastMonsterSync > 140) {
+          worldState.lastMonsterSync = now;
+          const payload = {};
+          worldState.monsters.forEach(m => {
+            payload[m.id] = {
+              t: m.type,
+              x: Number(m.x.toFixed(2)),
+              z: Number(m.z.toFixed(2)),
+              hp: Math.round(m.hp),
+              mhp: Math.round(m.maxHp),
+              s: Number(m.stun.toFixed(1))
+            };
+          });
+          set(ref(db, `rooms/${state.roomId}/monsters`), payload).catch(() => {});
+        }
+
+        // Update Remote Players' UI billboard, hit flash, AND Orbiting Blades!
+        Object.values(worldState.remotePlayers).forEach(rp => {
+          rp.rig.uiGroup.lookAt(camera.position);
+          if (rp.hitFlash > 0) rp.hitFlash -= dt;
+          setGroupHitFlash(rp.rig.bodyPivot, rp.hitFlash > 0);
+          if (now - (rp.lastMoveAt || 0) < 350 && rp.data.alive !== false) {
+            rp.animTime = (rp.animTime || 0) + dt * 13;
+            const swing = Math.sin(rp.animTime) * 0.75;
+            rp.rig.legL.rotation.x = swing;
+            rp.rig.legR.rotation.x = -swing;
+            rp.rig.armL.rotation.x = -swing * 0.85;
+            rp.rig.armR.rotation.x = swing * 0.85;
+            rp.rig.bodyPivot.position.y = Math.abs(Math.sin(rp.animTime)) * 0.12;
+          } else {
+            rp.rig.legL.rotation.x = 0;
+            rp.rig.legR.rotation.x = 0;
+            rp.rig.armL.rotation.x = 0;
+            rp.rig.armR.rotation.x = 0;
+            rp.rig.bodyPivot.position.y = 0;
+          }
+          if (rp.blades && rp.blades.length > 0 && rp.data.alive !== false) {
+            const lv = rp.bladesLv || 1;
+            const radius = 2.6 + lv * 0.45;
+            const speed = 3.2 + lv * 0.3;
+            rp.blades.forEach((bm, idx) => {
+              const ang = worldState.elapsed * speed + (idx / rp.blades.length) * Math.PI * 2;
+              bm.position.set((rp.data.x || 0) + Math.cos(ang) * radius, (rp.data.y || 0) + 0.9, (rp.data.z || 0) + Math.sin(ang) * radius);
+              bm.rotation.y = -ang;
+            });
+          }
+        });
+
+        for (const bot of worldState.aiRivals) {
+          if (!bot.alive) continue;
+          if (bot.hitFlash > 0) bot.hitFlash -= dt;
+          setGroupHitFlash(bot.rig.bodyPivot, bot.hitFlash > 0);
+          bot.rig.uiGroup.lookAt(camera.position);
+          const dPlayer = Math.hypot(p.x - bot.x, p.z - bot.z);
+          if (dPlayer > 8) {
+            const bx = (p.x - bot.x) / dPlayer;
+            const bz = (p.z - bot.z) / dPlayer;
+            bot.x += bx * bot.speed * dt;
+            bot.z += bz * bot.speed * dt;
+            bot.rig.bodyPivot.rotation.y = Math.atan2(bx, bz);
+            const swing = Math.sin(worldState.elapsed * 12) * 0.7;
+            bot.rig.legL.rotation.x = swing;
+            bot.rig.legR.rotation.x = -swing;
+          }
+          bot.rig.root.position.set(bot.x, getTerrainHeight(bot.x, bot.z), bot.z);
+          if (Math.hypot(bot.x, bot.z) > worldState.zoneRadius) {
+            bot.hp -= 10 * dt;
+            updateRigHpBar(bot.rig, bot.hp, bot.maxHp);
+            if (bot.hp <= 0) { bot.alive = false; bot.rig.root.visible = false; }
+          }
+        }
+
+        for (let i = worldState.projectiles.length - 1; i >= 0; i--) {
+          const pr = worldState.projectiles[i];
+          pr.life -= dt;
+          if (pr.homing && worldState.monsters.length > 0) {
+            let nearest = null, minD = 12;
+            for (const m of worldState.monsters) {
+              if (pr.hitIds.has(m)) continue;
+              const d = Math.hypot(m.x - pr.x, m.z - pr.z);
+              if (d < minD) { minD = d; nearest = m; }
+            }
+            if (nearest) {
+              const spd = Math.hypot(pr.vx, pr.vz);
+              const ang = Math.atan2(nearest.z - pr.z, nearest.x - pr.x);
+              pr.vx = Math.cos(ang) * spd;
+              pr.vz = Math.sin(ang) * spd;
+            }
+          }
+          pr.x += pr.vx * dt;
+          pr.z += pr.vz * dt;
+          pr.mesh.position.set(pr.x, pr.y, pr.z);
+          if (pr.style === "missiles") {
+            pr.mesh.rotation.y += dt * 8;
+            pr.mesh.rotation.x += dt * 4;
+          } else {
+            pr.mesh.rotation.y = Math.atan2(pr.vx, pr.vz);
+          }
+          pr.trailCd -= dt;
+          if (pr.trailCd <= 0) {
+            pr.trailCd = 0.05;
+            spawnVfxTrail(pr.x, pr.y, pr.z, pr.colorHex, pr.style === "missiles" ? 0.22 : 0.14);
+          }
+
+          if (!pr.visualOnly) {
+            for (const m of worldState.monsters) {
+              if (pr.hitIds.has(m)) continue;
+              if (Math.hypot(m.x - pr.x, m.z - pr.z) < m.radius + 0.4) {
+                pr.hitIds.add(m);
+                damageMonster(m, pr.dmg, pr.x, pr.z);
+                playSfx("hit");
+                if (pr.bounce > 0) pr.bounce--;
+                else pr.pierce--;
+                if (pr.pierce <= 0) break;
+              }
+            }
+            for (const bot of worldState.aiRivals) {
+              if (!bot.alive || pr.hitIds.has(bot)) continue;
+              if (Math.hypot(bot.x - pr.x, bot.z - pr.z) < 1.1) {
+                pr.hitIds.add(bot);
+                bot.hp -= pr.dmg;
+                bot.hitFlash = 0.18;
+                spawnHitSparks(bot.x, getTerrainHeight(bot.x, bot.z), bot.z, 0xef4444);
+                updateRigHpBar(bot.rig, bot.hp, bot.maxHp);
+                pr.pierce--;
+                if (bot.hp <= 0) {
+                  bot.alive = false;
+                  bot.rig.root.visible = false;
+                  p.kills += 1;
+                  p.score += 150;
+                  showToast(`⚔️ 擊倒對手 ${bot.name}！`, "success");
+                }
+              }
+            }
+          }
+
+          if (pr.life <= 0 || pr.pierce <= 0) {
+            if (pr.hasLight) worldState.activeVfxLights = Math.max(0, worldState.activeVfxLights - 1);
+            scene.remove(pr.mesh);
+            worldState.projectiles.splice(i, 1);
+          }
+        }
+
+        for (let i = worldState.meteors.length - 1; i >= 0; i--) {
+          const mt = worldState.meteors[i];
+          mt.timer -= dt;
+          const prog = Math.max(0, mt.timer / (mt.maxTimer || 0.75));
+          if (mt.rock) {
+            mt.rock.position.y = mt.gy + 0.6 + prog * 17.5;
+            mt.rock.rotation.x += dt * 9;
+            mt.rock.rotation.y += dt * 6;
+            if (Math.random() < 0.45) spawnVfxTrail(mt.rock.position.x, mt.rock.position.y, mt.rock.position.z, 0xf97316, 0.28);
+          }
+          const pulse = 0.85 + Math.sin(worldState.elapsed * 22) * 0.15;
+          mt.mesh.scale.set(pulse, 1, pulse);
+          if (mt.timer <= 0) {
+            if (mt.hasLight) worldState.activeVfxLights = Math.max(0, worldState.activeVfxLights - 1);
+            scene.remove(mt.mesh);
+            if (mt.rock) scene.remove(mt.rock);
+            playSfx("boom");
+            spawnSkillShockwave(mt.x, mt.gy, mt.z, 0xfb7185);
+            spawnHitSparks(mt.x, mt.gy, mt.z, 0xf97316, 9);
+            if (!mt.visualOnly) {
+              for (const m of worldState.monsters) {
+                if (Math.hypot(m.x - mt.x, m.z - mt.z) < 3.5) damageMonster(m, mt.dmg, mt.x, mt.z);
+              }
+              if (mt.lvl >= 2) {
+                const fMesh = new THREE.Mesh(
+                  new THREE.CircleGeometry(2.6, 16),
+                  new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.45 })
+                );
+                fMesh.rotation.x = -Math.PI / 2;
+                fMesh.position.set(mt.x, getTerrainHeight(mt.x, mt.z) + 0.09, mt.z);
+                scene.add(fMesh);
+                worldState.fireZones.push({ x: mt.x, z: mt.z, life: 3.0, tick: 0, mesh: fMesh });
+              }
+            }
+            worldState.meteors.splice(i, 1);
+          }
+        }
+
+        for (let i = worldState.fireZones.length - 1; i >= 0; i--) {
+          const fz = worldState.fireZones[i];
+          fz.life -= dt;
+          fz.tick += dt;
+          if (fz.tick > 0.4) {
+            fz.tick = 0;
+            for (const m of worldState.monsters) {
+              if (Math.hypot(m.x - fz.x, m.z - fz.z) < 2.8) damageMonster(m, 14, fz.x, fz.z);
+            }
+          }
+          if (fz.life <= 0) {
+            scene.remove(fz.mesh);
+            worldState.fireZones.splice(i, 1);
+          }
+        }
+
+        for (let i = worldState.bolts.length - 1; i >= 0; i--) {
+          worldState.bolts[i].life -= dt;
+          if (worldState.bolts[i].life <= 0) {
+            if (worldState.bolts[i].hasLight) worldState.activeVfxLights = Math.max(0, worldState.activeVfxLights - 1);
+            scene.remove(worldState.bolts[i].mesh);
+            worldState.bolts.splice(i, 1);
+          }
+        }
+
+        const dummy = new THREE.Object3D();
+        let gIdx = 0;
+        for (let i = worldState.gems.length - 1; i >= 0; i--) {
+          const gm = worldState.gems[i];
+          const d = Math.hypot(p.x - gm.x, p.z - gm.z);
+          if (d < cls.magnet || gm.magnetized) {
+            gm.x += ((p.x - gm.x) / (d || 1)) * 16 * dt;
+            gm.z += ((p.z - gm.z) / (d || 1)) * 16 * dt;
+          }
+          if (d < 1.15 && p.alive) {
+            p.xp += gm.val;
+            p.score += gm.val * 2;
+            playSfx("xp");
+            worldState.gems.splice(i, 1);
+            if (p.xp >= p.nextXp && !worldState.pendingLevelUp) triggerLevelUp();
+            continue;
+          }
+          dummy.position.set(gm.x, gm.y + 0.35, gm.z);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          worldState.gemInst.setMatrixAt(gIdx++, dummy.matrix);
+        }
+        worldState.gemInst.count = gIdx;
+        worldState.gemInst.instanceMatrix.needsUpdate = true;
+
+        if (state.isOnline && !state.isSoloSession && now - worldState.lastNetSync > 110) {
+          worldState.lastNetSync = now;
+          const bladesLv = worldState.weapons.blades ? worldState.weapons.blades.level : 0;
+          update(ref(db, `rooms/${state.roomId}/players/${state.uid}`), {
+            uid: state.uid,
+            deviceId: state.deviceId,
+            nickname: state.nickname,
+            classId: state.selectedClass,
+            x: Number(p.x.toFixed(2)),
+            y: Number(p.y.toFixed(2)),
+            z: Number(p.z.toFixed(2)),
+            facing: Number(p.facing.toFixed(2)),
+            hp: Math.round(p.hp),
+            maxHp: p.maxHp,
+            level: p.level,
+            kills: p.kills,
+            bladesLv,
+            alive: p.alive
+          }).catch(() => {});
+        }
+
+        const mins = String(Math.floor(worldState.elapsed / 60)).padStart(2, "0");
+        const secs = String(Math.floor(worldState.elapsed % 60)).padStart(2, "0");
+        document.getElementById("hud-timer").textContent = `${mins}:${secs}`;
+        document.getElementById("hud-level").textContent = `LV ${p.level}`;
+        document.getElementById("hud-kills").textContent = `💀 ${p.kills}`;
+        document.getElementById("hud-hp-bar").style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+        document.getElementById("hud-hp-text").textContent = `HP ${Math.max(0, Math.round(p.hp))} / ${p.maxHp}`;
+        document.getElementById("hud-xp-bar").style.width = `${Math.min(100, (p.xp / p.nextXp) * 100)}%`;
+        document.getElementById("hud-score-text").textContent = `分數: ${Math.floor(p.score)}`;
+
+        const cdOverlay = document.getElementById("skill-cd-overlay");
+        if (p.skillCdLeft > 0) {
+          cdOverlay.classList.remove("hidden");
+          cdOverlay.textContent = p.skillCdLeft.toFixed(1);
+        } else {
+          cdOverlay.classList.add("hidden");
+        }
+
+        const rpBox = document.getElementById("hud-remote-players");
+        const rEntries = Object.values(worldState.remotePlayers);
+        if (rEntries.length === 0 && worldState.aiRivals.length === 0) {
+          rpBox.innerHTML = `<div class="text-slate-400">單人獨行中...</div>`;
+        } else {
+          rpBox.innerHTML = "";
+          rEntries.forEach(rp => {
+            const row = document.createElement("div");
+            row.className = "flex justify-between font-semibold";
+            row.innerHTML = `<span class="truncate">Lv.${rp.data.level || 1} ${escapeHtml(rp.data.nickname || "玩家")}</span><span>💀${rp.data.kills || 0}</span>`;
+            rpBox.appendChild(row);
+          });
+          worldState.aiRivals.forEach(b => {
+            const row = document.createElement("div");
+            row.className = `flex justify-between ${b.alive ? "text-rose-300" : "text-slate-600 line-through"}`;
+            row.innerHTML = `<span>🤖 ${b.name}</span><span>${b.alive ? Math.round(b.hp) + "HP" : "淘汰"}</span>`;
+            rpBox.appendChild(row);
+          });
+        }
+      }
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(worldTick);
+    }
+
+    // =========================================================================
+    // 10. BOOTSTRAP & RESIZE
+    // =========================================================================
+    window.addEventListener("resize", () => {
+      if (renderer && camera) {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+    });
+
+    async function bootstrapApp() {
+      renderLobbySelections();
+      initLobbyControls();
+      initInputListeners();
+      updateProfileUI();
+      initWorldScene();
+      renderChatList(localChatBuffer);
+
+      try {
+        const fbAppMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+        fbAuthMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+        fbDbMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+        app = fbAppMod.initializeApp(firebaseConfig);
+
+        auth = fbAuthMod.getAuth(app);
+        db = fbDbMod.getDatabase(app);
+        initFirebaseAuth();
+      } catch (_) {
+        state.isOnline = false;
+        state.uid = "local-" + Math.floor(Math.random() * 100000);
+        state.authReady = true;
+        maybeRevealLobbyCharacters();
+        document.getElementById("conn-dot").className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+        document.getElementById("conn-text").textContent = "單機模擬模式 (離線)";
+        document.getElementById("online-count").textContent = "👥 線上 1 人";
+        document.getElementById("players-list").innerHTML = `
+          <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5">
+            <span class="font-bold text-cyan-300">${escapeHtml(state.nickname)} (你)</span>
+            <span class="text-xs font-bold text-emerald-400">大廳</span>
+          </div>`;
+      }
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootstrapApp);
+    } else {
+      bootstrapApp();
+    }
+  </script>
+</body>
+</html>
