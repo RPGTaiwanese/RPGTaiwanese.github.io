@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>線上遊戲-場外倖存者</title>
+  <link rel="icon" type="image/png" href="https://truth.bahamut.com.tw/s01/202612/b5f3d20114463672c9707b30910cec49.PNG" />
+  <link rel="shortcut icon" type="image/png" href="https://truth.bahamut.com.tw/s01/202612/b5f3d20114463672c9707b30910cec49.PNG" />
+  <link rel="apple-touch-icon" href="https://truth.bahamut.com.tw/s01/202612/b5f3d20114463672c9707b30910cec49.PNG" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="場外倖存者" />
+  <meta name="theme-color" content="#090d16" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;600;700;900&display=swap" rel="stylesheet" />
@@ -232,6 +240,28 @@
       </div>
       <div id="rank-info-summary" class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3.5 flex flex-col gap-2 shrink-0"></div>
       <div id="rank-info-list" class="flex flex-col gap-2 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Mobile Add-to-Home-Screen (PWA) Prompt Modal -->
+  <div id="a2hs-modal" class="hidden fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 pointer-events-auto">
+    <div class="voxel-card w-full max-w-md rounded-2xl p-4 border-2 border-cyan-400/70 bg-slate-900/95 shadow-2xl space-y-3">
+      <div class="flex items-start gap-3">
+        <img src="https://truth.bahamut.com.tw/s01/202612/b5f3d20114463672c9707b30910cec49.PNG" alt="龍娘NPC" referrerpolicy="no-referrer" class="w-14 h-14 rounded-2xl object-cover border-2 border-cyan-400/80 bg-slate-950 shrink-0 shadow-lg" />
+        <div class="min-w-0 flex-1">
+          <div class="text-base font-black text-white leading-snug">📲 把《場外倖存者》放到手機桌面</div>
+          <p class="text-xs text-slate-300 mt-1 leading-relaxed">將遊戲加入主畫面後，就能用龍娘圖示一鍵啟動，享受無網址列的全螢幕 APP 體驗！</p>
+        </div>
+        <button id="a2hs-close-x" type="button" aria-label="關閉" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white font-black text-xs shrink-0">✕</button>
+      </div>
+
+      <div id="a2hs-guide-box" class="bg-slate-950/85 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 space-y-1.5 leading-relaxed"></div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <button id="a2hs-never-btn" type="button" class="text-[11px] font-bold text-slate-400 hover:text-slate-200 px-2.5 py-1.5 rounded-lg">不再自動提示</button>
+        <button id="a2hs-later-btn" type="button" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl">稍後再說</button>
+        <button id="a2hs-install-btn" type="button" class="hidden voxel-btn bg-gradient-to-r from-cyan-400 to-blue-500 hover:brightness-110 text-slate-950 text-xs font-black px-4 py-2 rounded-xl">🚀 立即放到桌面</button>
+      </div>
     </div>
   </div>
 
@@ -1608,6 +1638,122 @@
           }
         }
         updateFullscreenButtons();
+
+      // Dynamic PWA Manifest with Dragon Girl NPC icon
+      (() => {
+        try {
+          const manifest = {
+            name: "線上遊戲-場外倖存者",
+            short_name: "場外倖存者",
+            description: "3D 多人連線場外主題吸血鬼倖存者網頁遊戲",
+            start_url: window.location.href,
+            display: "standalone",
+            orientation: "any",
+            background_color: "#090d16",
+            theme_color: "#090d16",
+            icons: [
+              {
+                src: "https://truth.bahamut.com.tw/s01/202612/b5f3d20114463672c9707b30910cec49.PNG",
+                sizes: "192x192",
+                type: "image/png",
+                purpose: "any"
+              },
+              {
+                src: "https://truth.bahamut.com.tw/s01/202612/b5f3d20114463672c9707b30910cec49.PNG",
+                sizes: "512x512",
+                type: "image/png",
+                purpose: "any"
+              }
+            ]
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+          const manifestUrl = URL.createObjectURL(blob);
+          const link = document.createElement("link");
+          link.rel = "manifest";
+          link.href = manifestUrl;
+          document.head.appendChild(link);
+        } catch (_) {}
+      })();
+
+      // Mobile Add-to-Home-Screen auto-prompt
+      (() => {
+        const modal = document.getElementById("a2hs-modal");
+        const guideBox = document.getElementById("a2hs-guide-box");
+        const installBtn = document.getElementById("a2hs-install-btn");
+        const laterBtn = document.getElementById("a2hs-later-btn");
+        const neverBtn = document.getElementById("a2hs-never-btn");
+        const closeX = document.getElementById("a2hs-close-x");
+        if (!modal || !guideBox) return;
+
+        let deferredPrompt = null;
+        const ua = navigator.userAgent || "";
+        const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const isAndroid = /Android/i.test(ua);
+        const isInAppBrowser = /Line|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua);
+        const isMobile = isIos || isAndroid || (/Mobile|Tablet/i.test(ua) && window.innerWidth <= 1024);
+        const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+        const hideModal = () => modal.classList.add("hidden");
+
+        const renderGuide = () => {
+          if (deferredPrompt) {
+            installBtn.classList.remove("hidden");
+            guideBox.innerHTML = `<div class="font-bold text-cyan-300">✅ 你的瀏覽器支援一鍵建立桌面捷徑！</div><div>點擊下方「🚀 立即放到桌面」，即可把遊戲圖示加到手機主畫面。</div>`;
+          } else if (isInAppBrowser) {
+            installBtn.classList.add("hidden");
+            guideBox.innerHTML = `<div class="font-bold text-amber-300">⚠️ 偵測到你正在使用 App 內建瀏覽器（如 LINE / FB / IG）</div><div>請先點右上角或右下角選單，選擇「<strong class="text-white">在 Safari / Chrome 中開啟</strong>」，再加入主畫面即可！</div>`;
+          } else if (isIos) {
+            installBtn.classList.add("hidden");
+            guideBox.innerHTML = `<div class="font-bold text-cyan-300">🍎 iPhone / iPad 加入步驟：</div><div>1. 點擊 Safari 下方（或右上角）的 <strong class="text-white">分享按鈕（□↑）</strong></div><div>2. 往下滑選擇 <strong class="text-white">「加入主畫面」</strong>，再點右上角「新增」就完成了！</div>`;
+          } else {
+            installBtn.classList.add("hidden");
+            guideBox.innerHTML = `<div class="font-bold text-cyan-300">🤖 Android 加入步驟：</div><div>1. 點擊瀏覽器右上角的 <strong class="text-white">「⋮」選單按鈕</strong></div><div>2. 選擇 <strong class="text-white">「加到主畫面」</strong> 或 <strong class="text-white">「安裝應用程式」</strong> 即可放到桌面！</div>`;
+          }
+        };
+
+        const maybeShowPrompt = () => {
+          if (!isMobile || isStandalone) return;
+          try {
+            if (localStorage.getItem("baha_a2hs_never") === "1") return;
+          } catch (_) {}
+          if (sessionStorage.getItem("baha_a2hs_shown") === "1") return;
+          sessionStorage.setItem("baha_a2hs_shown", "1");
+          renderGuide();
+          modal.classList.remove("hidden");
+        };
+
+        window.addEventListener("beforeinstallprompt", (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          renderGuide();
+          if (!modal.classList.contains("hidden")) return;
+          maybeShowPrompt();
+        });
+
+        installBtn.addEventListener("click", async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          try {
+            const choice = await deferredPrompt.userChoice;
+            if (choice && choice.outcome === "accepted") {
+              hideModal();
+            }
+          } catch (_) {}
+          deferredPrompt = null;
+          renderGuide();
+        });
+
+        laterBtn.addEventListener("click", hideModal);
+        closeX.addEventListener("click", hideModal);
+        neverBtn.addEventListener("click", () => {
+          try { localStorage.setItem("baha_a2hs_never", "1"); } catch (_) {}
+          hideModal();
+        });
+
+        if (isMobile && !isStandalone) {
+          setTimeout(maybeShowPrompt, 1500);
+        }
+      })();
       };
 
       document.getElementById("lobby-fullscreen-btn").addEventListener("click", toggleFullscreen);
