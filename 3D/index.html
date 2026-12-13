@@ -7770,7 +7770,7 @@
         pool.push({
           type: "weapon", wid,
           title: cur ? `${w.icon} ${w.name} Lv.${cur.level + 1}` : `${w.icon} 解鎖：${w.name}`,
-          desc: cur ? "強化彈幕數量、傷害與特殊效果" : w.desc
+          desc: cur ? ((cur.level + 1) >= 18 ? "🔥 Lv.18+ 覺醒：全技能傷害 2 倍提升＋強化彈幕數量與特效" : "強化彈幕數量、傷害與特殊效果") : w.desc
         });
       });
       pool.push({ type: "heal", title: "🍜 深夜宵夜泡麵", desc: "立即回復 40% 最大生命並增加 15 點最大 HP" });
@@ -8826,14 +8826,14 @@
                 bm.rotation.y = -ang;
                 for (const m of worldState.monsters) {
                   if (Math.hypot(m.x - bx, m.z - bz) < 1.45) {
-                    damageMonster(m, (18 + wState.level * 8) * dt * 5, p.x, p.z);
+                    damageMonster(m, (18 + wState.level * 8) * (wState.level >= 18 ? 2 : 1) * dt * 5, p.x, p.z);
                   }
                 }
                 if (!state.isSoloSession && state.selectedMode === "royale") {
                   Object.values(worldState.remotePlayers).forEach(rp => {
                     if (!rp.data || rp.data.alive === false || rp.data.spectator) return;
                     if (Math.hypot((rp.data.x || 0) - bx, (rp.data.z || 0) - bz) < 1.45) {
-                      dealPvpDamage(rp, 16 + wState.level * 6, p.x, p.z, 0.28);
+                      dealPvpDamage(rp, (16 + wState.level * 6) * (wState.level >= 18 ? 2 : 1), p.x, p.z, 0.28);
                     }
                   });
                 }
@@ -8863,7 +8863,7 @@
                 const ang = baseAng + (i - (count - 1) / 2) * 0.16;
                 const vx = Math.cos(ang) * horizSpd;
                 const vz = Math.sin(ang) * horizSpd;
-                spawnProjectile(p.x, p.y, p.z, vx, vz, 22 + wState.level * 6, 0x38bdf8, pierce, false, 0, 0.35, false, "arrows", vy);
+                spawnProjectile(p.x, p.y, p.z, vx, vz, (22 + wState.level * 6) * (wState.level >= 18 ? 2 : 1), 0x38bdf8, pierce, false, 0, 0.35, false, "arrows", vy);
               }
               broadcastVfx({
                 kind: "proj", style: "arrows",
@@ -8888,7 +8888,7 @@
                 const ang = baseAng + (i - (count - 1) / 2) * 0.35;
                 const vx = Math.cos(ang) * horizSpd;
                 const vz = Math.sin(ang) * horizSpd;
-                spawnProjectile(p.x, p.y, p.z, vx, vz, 26 + wState.level * 7, 0xc084fc, 1, true, wState.level, 0.38, false, "missiles", vy);
+                spawnProjectile(p.x, p.y, p.z, vx, vz, (26 + wState.level * 7) * (wState.level >= 18 ? 2 : 1), 0xc084fc, 1, true, wState.level, 0.38, false, "missiles", vy);
               }
               broadcastVfx({
                 kind: "proj", style: "missiles", homing: true,
@@ -8903,7 +8903,7 @@
               for (let i = 0; i < strikes; i++) {
                 const tx = target.x + (i === 0 ? 0 : (Math.random() - 0.5) * 6);
                 const tz = target.z + (i === 0 ? 0 : (Math.random() - 0.5) * 6);
-                spawnMeteorStrike(tx, tz, 55 + wState.level * 15, wState.level, false);
+                spawnMeteorStrike(tx, tz, (55 + wState.level * 15) * (wState.level >= 18 ? 2 : 1), wState.level, false);
                 if (i === 0) broadcastVfx({ kind: "meteor", x: Number(tx.toFixed(1)), z: Number(tz.toFixed(1)), lvl: wState.level });
               }
             } else if (wid === "lightning") {
@@ -8928,13 +8928,13 @@
                 if (nearestRp) {
                   hitSet.add(nearestRp);
                   const tx = nearestRp.data.x || 0, ty = nearestRp.data.y || 0, tz = nearestRp.data.z || 0;
-                  dealPvpDamage(nearestRp, 26 + wState.level * 7, curX, curZ, 0);
+                  dealPvpDamage(nearestRp, (26 + wState.level * 7) * (wState.level >= 18 ? 2 : 1), curX, curZ, 0);
                   spawnLightningBolt(curX, curY, curZ, tx, ty, tz, 0xfacc15);
                   broadcastVfx({ kind: "bolt", x1: curX, y1: curY, z1: curZ, x2: tx, y2: ty, z2: tz, color: 0xfacc15 });
                   curX = tx; curY = ty; curZ = tz;
                 } else if (nearest) {
                   hitSet.add(nearest);
-                  damageMonster(nearest, 28 + wState.level * 8, curX, curZ);
+                  damageMonster(nearest, (28 + wState.level * 8) * (wState.level >= 18 ? 2 : 1), curX, curZ);
                   nearest.stun = 0.5;
                   const ny = getTerrainHeight(nearest.x, nearest.z);
                   spawnLightningBolt(curX, curY, curZ, nearest.x, ny, nearest.z, 0xfacc15);
@@ -9816,7 +9816,7 @@
                 fMesh.rotation.x = -Math.PI / 2;
                 fMesh.position.set(mt.x, getTerrainHeight(mt.x, mt.z) + 0.09, mt.z);
                 scene.add(fMesh);
-                worldState.fireZones.push({ x: mt.x, z: mt.z, life: 3.0, tick: 0, mesh: fMesh });
+                worldState.fireZones.push({ x: mt.x, z: mt.z, life: 3.0, tick: 0, lvl: mt.lvl || 2, mesh: fMesh });
               }
             }
             worldState.meteors.splice(i, 1);
@@ -9829,10 +9829,11 @@
           fz.tick += dt;
           if (fz.tick > 0.4) {
             fz.tick = 0;
+            const fireMult = (fz.lvl || 2) >= 18 ? 2 : 1;
             for (const m of worldState.monsters) {
-              if (Math.hypot(m.x - fz.x, m.z - fz.z) < 2.8) damageMonster(m, 14, fz.x, fz.z);
+              if (Math.hypot(m.x - fz.x, m.z - fz.z) < 2.8) damageMonster(m, 14 * fireMult, fz.x, fz.z);
             }
-            damageNearbyRemotePlayers(fz.x, fz.z, 2.8, 12, 0.35);
+            damageNearbyRemotePlayers(fz.x, fz.z, 2.8, 12 * fireMult, 0.35);
           }
           if (fz.life <= 0) {
             scene.remove(fz.mesh);
