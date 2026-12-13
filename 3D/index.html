@@ -2486,7 +2486,7 @@
           grounded: p.grounded,
           hp: Math.round(p.hp),
           maxHp: p.maxHp,
-          lastSeen: Date.now()
+          lastSeen: serverTimestamp()
         });
       } catch (_) {}
     }
@@ -3051,10 +3051,19 @@
       const listEl = document.getElementById("players-list");
       const countEl = document.getElementById("online-count");
       const currentUid = state.uid || auth?.currentUser?.uid;
+      if (state.isOnline && currentUid && (!val || !val[currentUid] || !val[currentUid].uid)) {
+        const nowHeal = Date.now();
+        if (!window._lastPresenceHealAt || nowHeal - window._lastPresenceHealAt > 3000) {
+          window._lastPresenceHealAt = nowHeal;
+          updateLobbyPresence(state.inGame ? (state.isSpectating ? "觀戰中" : "對戰中") : "大廳");
+        }
+      }
       const rawPlayers = Array.isArray(val) ? val.filter(p => p && p.uid) : Object.values(val || {}).filter(p => p && p.uid);
       const players = [];
+      const nowClient = Date.now();
       rawPlayers.forEach(p => {
-        const isStale = !p.lastSeen || (Date.now() - p.lastSeen > 35000);
+        const ageMs = typeof p.lastSeen === "number" ? (nowClient - p.lastSeen) : 999999;
+        const isStale = !p.lastSeen || (ageMs > 120000);
         if (p.uid !== currentUid && (p.offline || isStale || (p.deviceId && p.deviceId === state.deviceId))) {
           if (state.isOnline) set(ref(db, `lobby/players/${p.uid}`), null).catch(() => {});
           return;
@@ -3127,27 +3136,53 @@
       if (lobbySubsActive) return;
       lobbySubsActive = true;
 
-      // Periodic heartbeat + repeated cleanup of players no longer on the webpage
+      const getCurrentPresenceLabel = () => state.inGame ? (state.isSpectating ? "觀戰中" : "對戰中") : "大廳";
+
+      // Re-register onDisconnect & full presence whenever Firebase reconnects (e.g. after idle/sleep)
+      onValue(ref(db, ".info/connected"), (snap) => {
+        if (snap.val() === true && state.isOnline && state.uid) {
+          updateLobbyPresence(getCurrentPresenceLabel());
+        }
+      });
+
+      // Restore full presence immediately when returning to tab or waking from mobile bfcache
+      const restorePresenceOnWake = () => {
+        if (!document.hidden && state.isOnline && state.uid) {
+          updateLobbyPresence(getCurrentPresenceLabel());
+        }
+      };
+      document.addEventListener("visibilitychange", restorePresenceOnWake);
+      window.addEventListener("focus", restorePresenceOnWake);
+      window.addEventListener("pageshow", restorePresenceOnWake);
+
+      // Periodic heartbeat + safe cleanup of truly stale players (120s timeout using serverTimestamp)
       if (!presenceSweepTimer) {
         presenceSweepTimer = setInterval(async () => {
           if (!state.isOnline || !state.uid) return;
           try {
-            await update(ref(db, `lobby/players/${state.uid}`), { lastSeen: Date.now() });
             const snap = await get(ref(db, "lobby/players"));
-            if (snap.exists()) {
-              const now = Date.now();
-              const entries = Object.values(snap.val() || {});
-              for (const p of entries) {
-                if (!p || !p.uid || p.uid === state.uid) continue;
-                const staleByTime = !p.lastSeen || (now - p.lastSeen > 35000);
-                const sameDeviceGhost = p.deviceId && p.deviceId === state.deviceId;
-                if (p.offline || staleByTime || sameDeviceGhost) {
-                  set(ref(db, `lobby/players/${p.uid}`), null).catch(() => {});
-                }
+            const allMap = snap.exists() ? (snap.val() || {}) : {};
+            const myEntry = allMap[state.uid];
+            if (!myEntry || !myEntry.uid || !myEntry.nickname) {
+              await updateLobbyPresence(getCurrentPresenceLabel());
+            } else {
+              await update(ref(db, `lobby/players/${state.uid}`), { lastSeen: serverTimestamp() });
+            }
+            const now = Date.now();
+            for (const [k, p] of Object.entries(allMap)) {
+              if (!p || k === state.uid || p.uid === state.uid) continue;
+              if (!p.uid) {
+                set(ref(db, `lobby/players/${k}`), null).catch(() => {});
+                continue;
+              }
+              const staleByTime = !p.lastSeen || (now - p.lastSeen > 120000);
+              const sameDeviceGhost = p.deviceId && p.deviceId === state.deviceId;
+              if (p.offline || staleByTime || sameDeviceGhost) {
+                set(ref(db, `lobby/players/${p.uid}`), null).catch(() => {});
               }
             }
           } catch (_) {}
-        }, 10000);
+        }, 20000);
       }
 
       // Online Players (NO artificial timeout removal—only removed on actual beforeunload / onDisconnect!)
@@ -8463,7 +8498,7 @@
           worldState.lastLobbySync = now;
           worldState.wasLobbyActive = activeMotion;
           update(ref(db, `lobby/players/${state.uid}`), {
-            lastSeen: Date.now(),
+            lastSeen: serverTimestamp(),
             classId: state.selectedClass,
             level: p.level,
             x: Number(p.x.toFixed(2)),
