@@ -128,7 +128,7 @@
         </div>
         <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1">
           <div class="font-black text-emerald-300">⚙️ 效能與音量優化</div>
-          <p>點擊上方「⚙️ 設定」可自由調整音量大小與效能模式（手機預設為「低」極致順暢模式，電腦可依需求切換「中／低」）。</p>
+          <p>點擊上方「⚙️ 設定」可自由調整音量大小與效能模式（電腦預設「高」、手機預設「中」正常解析度省電模式，也可切換「低」極致順暢）。</p>
         </div>
       </div>
     </div>
@@ -211,16 +211,16 @@
       <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-3.5 flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
           <span class="text-sm font-black text-white">⚡ 效能設定</span>
-          <span id="quality-badge" class="text-xs font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">目前：中</span>
+          <span id="quality-badge" class="text-xs font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">目前：高</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button id="quality-medium-btn" type="button" class="voxel-btn rounded-xl p-2.5 text-left border-2 transition-all">
-            <div class="text-sm font-black text-white">中（電腦預設）</div>
-            <div class="text-[11px] text-slate-300 mt-0.5">完整陰影、正常解析度與全粒子特效</div>
+          <button id="quality-high-btn" type="button" class="voxel-btn rounded-xl p-2.5 text-left border-2 transition-all">
+            <div class="text-sm font-black text-white">高（電腦預設）</div>
+            <div class="text-[11px] text-slate-300 mt-0.5">完整即時陰影、正常解析度與全粒子特效</div>
           </button>
-          <button id="quality-medlow-btn" type="button" class="voxel-btn rounded-xl p-2.5 text-left border-2 transition-all">
-            <div class="text-sm font-black text-white">中下（手機預設）</div>
-            <div class="text-[11px] text-slate-300 mt-0.5">關閉即時陰影，維持正常解析度</div>
+          <button id="quality-medium-btn" type="button" class="voxel-btn rounded-xl p-2.5 text-left border-2 transition-all">
+            <div class="text-sm font-black text-white">中（手機預設）</div>
+            <div class="text-[11px] text-slate-300 mt-0.5">正常解析度，關閉陰影、點光源與多餘特效</div>
           </button>
           <button id="quality-low-btn" type="button" class="voxel-btn rounded-xl p-2.5 text-left border-2 transition-all">
             <div class="text-sm font-black text-white">低（極致順暢）</div>
@@ -663,7 +663,7 @@
       <div id="hud-mode-card" class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2 sm:p-2.5 text-[10px] sm:text-xs w-[138px] sm:w-52 pointer-events-none flex flex-col justify-between">
         <div class="font-bold text-cyan-400 mb-1 flex items-center justify-between gap-1">
           <span id="hud-mode-label" class="truncate">共鬥模式</span>
-          <span id="hud-seed-label" class="font-mono text-cyan-300 shrink-0">♾️ 迴圈地圖</span>
+          <span id="hud-seed-label" class="font-mono text-cyan-300 shrink-0">🧱 空氣牆邊界</span>
         </div>
         <div id="hud-sync-role" class="text-[11px] text-emerald-400 font-semibold mb-1.5"></div>
         <div id="hud-remote-players" class="flex flex-col gap-1 text-slate-200"></div>
@@ -919,10 +919,11 @@
       })(),
       qualityMode: (() => {
         const isMobile = (typeof window !== "undefined" && window.innerWidth <= 768) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
-        const fallback = isMobile ? "mediumLow" : "medium";
+        const fallback = isMobile ? "medium" : "high";
         try {
           const saved = localStorage.getItem("baha_quality");
-          if (saved === "low" || saved === "mediumLow" || saved === "medium") return saved;
+          if (saved === "high" || saved === "medium" || saved === "low") return saved;
+          if (saved === "mediumLow") return "medium";
           return fallback;
         } catch (_) { return fallback; }
       })(),
@@ -1790,27 +1791,27 @@
 
       window.applyPerformanceQuality = () => {
         const isLow = state.qualityMode === "low";
-        const isMedLow = state.qualityMode === "mediumLow";
         const isMed = state.qualityMode === "medium";
+        const isHigh = state.qualityMode === "high";
         if (renderer) {
-          renderer.shadowMap.enabled = isMed;
-          renderer.shadowMap.autoUpdate = isMed;
+          renderer.shadowMap.enabled = isHigh;
+          renderer.shadowMap.autoUpdate = isHigh;
           renderer.setPixelRatio(isLow ? 1 : Math.min(window.devicePixelRatio, 2));
           renderer.setSize(window.innerWidth, window.innerHeight);
           if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
         }
         if (worldState.windParticles) {
           worldState.windParticles.forEach(wp => {
-            if (wp.mesh) wp.mesh.visible = !isLow;
+            if (wp.mesh) wp.mesh.visible = isHigh;
           });
         }
         const badge = document.getElementById("quality-badge");
+        const highBtn = document.getElementById("quality-high-btn");
         const medBtn = document.getElementById("quality-medium-btn");
-        const medLowBtn = document.getElementById("quality-medlow-btn");
         const lowBtn = document.getElementById("quality-low-btn");
-        if (badge) badge.textContent = isLow ? "目前：低" : isMedLow ? "目前：中下" : "目前：中";
-        if (medBtn) medBtn.className = `voxel-btn rounded-xl p-2.5 text-left border-2 transition-all ${isMed ? "bg-cyan-500/20 border-cyan-400" : "bg-slate-950/60 border-slate-700 hover:border-slate-500"}`;
-        if (medLowBtn) medLowBtn.className = `voxel-btn rounded-xl p-2.5 text-left border-2 transition-all ${isMedLow ? "bg-amber-500/20 border-amber-400" : "bg-slate-950/60 border-slate-700 hover:border-slate-500"}`;
+        if (badge) badge.textContent = isLow ? "目前：低" : isMed ? "目前：中" : "目前：高";
+        if (highBtn) highBtn.className = `voxel-btn rounded-xl p-2.5 text-left border-2 transition-all ${isHigh ? "bg-cyan-500/20 border-cyan-400" : "bg-slate-950/60 border-slate-700 hover:border-slate-500"}`;
+        if (medBtn) medBtn.className = `voxel-btn rounded-xl p-2.5 text-left border-2 transition-all ${isMed ? "bg-amber-500/20 border-amber-400" : "bg-slate-950/60 border-slate-700 hover:border-slate-500"}`;
         if (lowBtn) lowBtn.className = `voxel-btn rounded-xl p-2.5 text-left border-2 transition-all ${isLow ? "bg-emerald-500/20 border-emerald-400" : "bg-slate-950/60 border-slate-700 hover:border-slate-500"}`;
       };
 
@@ -1931,23 +1932,23 @@
         ensureAudioReady();
         updateBgmMute();
       });
+      document.getElementById("quality-high-btn").addEventListener("click", () => {
+        state.qualityMode = "high";
+        try { localStorage.setItem("baha_quality", "high"); } catch (_) {}
+        window.applyPerformanceQuality();
+        showToast("⚡ 效能設定已切換為「高」（完整特效與陰影）", "info");
+      });
       document.getElementById("quality-medium-btn").addEventListener("click", () => {
         state.qualityMode = "medium";
         try { localStorage.setItem("baha_quality", "medium"); } catch (_) {}
         window.applyPerformanceQuality();
-        showToast("⚡ 效能設定已切換為「中」", "info");
-      });
-      document.getElementById("quality-medlow-btn").addEventListener("click", () => {
-        state.qualityMode = "mediumLow";
-        try { localStorage.setItem("baha_quality", "mediumLow"); } catch (_) {}
-        window.applyPerformanceQuality();
-        showToast("⚡ 效能設定已切換為「中下」（維持正常解析度）", "info");
+        showToast("⚡ 效能設定已切換為「中」（正常解析度＋極致流暢）", "info");
       });
       document.getElementById("quality-low-btn").addEventListener("click", () => {
         state.qualityMode = "low";
         try { localStorage.setItem("baha_quality", "low"); } catch (_) {}
         window.applyPerformanceQuality();
-        showToast("⚡ 效能設定已切換為「低」（極致順暢模式）", "success");
+        showToast("⚡ 效能設定已切換為「低」（降解析度極致順暢）", "success");
       });
 
       let chatTranslucent = true;
@@ -2887,7 +2888,7 @@
         const modeTxt = r.mode === "royale" ? "💀 死鬥模式" : "🤝 共鬥模式";
         const biomeTxt = r.biome === "forest" ? "🌲 臭矮人森林" : r.biome === "wasteland" ? "🏜️ 曠野之息" : "🌿 場外地區";
         document.getElementById("rl-title").textContent = `房間：${r.roomName || r.roomId}`;
-        document.getElementById("rl-subtitle").textContent = `${modeTxt} ・ ${biomeTxt} ・ ♾️ 迴圈地圖`;
+        document.getElementById("rl-subtitle").textContent = `${modeTxt} ・ ${biomeTxt} ・ 🧱 空氣牆邊界`;
 
         const memberList = Object.values(members);
         const allReady = memberList.length > 0 && memberList.every(m => m.ready);
@@ -4522,38 +4523,67 @@
 
     const WORLD_HALF = 80;
     const WORLD_SIZE = 160;
-    function wrapCoord(v) {
-      return ((v + WORLD_HALF) % WORLD_SIZE + WORLD_SIZE) % WORLD_SIZE - WORLD_HALF;
-    }
-    function wrappedDelta(from, to) {
-      let d = to - from;
-      if (d > WORLD_HALF) d -= WORLD_SIZE;
-      else if (d < -WORLD_HALF) d += WORLD_SIZE;
-      return d;
-    }
+    const ARENA_BOUND = WORLD_HALF - 2; // 78: 空氣牆邊界
+    const SPAWN_BOUND = WORLD_HALF - 4; // 76: 怪物與事件安全生成邊界
 
     function getTerrainHeight(wx, wz) {
-      const gx = Math.floor(wrapCoord(wx));
-      const gz = Math.floor(wrapCoord(wz));
+      const gx = Math.max(-WORLD_HALF, Math.min(WORLD_HALF - 1, Math.floor(wx)));
+      const gz = Math.max(-WORLD_HALF, Math.min(WORLD_HALF - 1, Math.floor(wz)));
       const h = worldState.heightMap.get(`${gx},${gz}`);
       return h !== undefined ? h : 0;
     }
 
-    function spawnHitSparks(x, y, z, colorHex = 0xef4444, count = 6) {
-      if (state.qualityMode === "low") {
-        if (worldState.sparks.length >= 12) return;
-        count = Math.min(2, count);
+    function getSafeSpawnPoint(px, pz, minDist, maxDist) {
+      for (let attempt = 0; attempt < 14; attempt++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = minDist + Math.random() * Math.max(0, maxDist - minDist);
+        const cx = px + Math.cos(ang) * dist;
+        const cz = pz + Math.sin(ang) * dist;
+        if (Math.abs(cx) <= SPAWN_BOUND && Math.abs(cz) <= SPAWN_BOUND) {
+          return { x: cx, z: cz };
+        }
       }
+      const inwardAng = Math.atan2(-pz, -px) + (Math.random() - 0.5) * 1.4;
+      const dist = minDist + Math.random() * Math.max(0, maxDist - minDist);
+      return {
+        x: Math.max(-SPAWN_BOUND, Math.min(SPAWN_BOUND, px + Math.cos(inwardAng) * dist)),
+        z: Math.max(-SPAWN_BOUND, Math.min(SPAWN_BOUND, pz + Math.sin(inwardAng) * dist))
+      };
+    }
+
+    const SHARED_UNIT_BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
+    const SHARED_SHOCK_INNER_GEO = new THREE.RingGeometry(0.35, 0.72, 20);
+    const SHARED_SHOCK_OUTER_GEO = new THREE.RingGeometry(0.75, 1.35, 20);
+    const SHARED_AIRSTEP_INNER_GEO = new THREE.RingGeometry(0.28, 0.48, 20);
+    const SHARED_AIRSTEP_OUTER_GEO = new THREE.RingGeometry(0.54, 0.82, 20);
+    const SHARED_AIRSTEP_DISC_GEO = new THREE.CircleGeometry(0.54, 20);
+    const SHARED_SPARK_MATS = new Map();
+    function getSharedSparkMat(colorHex) {
+      let mat = SHARED_SPARK_MATS.get(colorHex);
+      if (!mat) {
+        mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 });
+        SHARED_SPARK_MATS.set(colorHex, mat);
+      }
+      return mat;
+    }
+
+    function spawnHitSparks(x, y, z, colorHex = 0xef4444, count = 6) {
+      const isHigh = state.qualityMode === "high";
+      const maxSparks = isHigh ? 64 : state.qualityMode === "medium" ? 18 : 10;
+      if (worldState.sparks.length >= maxSparks) return;
+      if (!isHigh) count = Math.min(2, count);
       for (let i = 0; i < count; i++) {
         const size = 0.14 + Math.random() * 0.12;
         const sp = new THREE.Mesh(
-          new THREE.BoxGeometry(size, size, size),
-          new THREE.MeshBasicMaterial({ color: i === 0 ? 0xffffff : colorHex, transparent: true, opacity: 0.95 })
+          SHARED_UNIT_BOX_GEO,
+          getSharedSparkMat(i === 0 ? 0xffffff : colorHex)
         );
+        sp.scale.setScalar(size);
         sp.position.set(x, y + 0.8, z);
         scene.add(sp);
         worldState.sparks.push({
           mesh: sp,
+          baseScale: size,
           vx: (Math.random() - 0.5) * 9.5,
           vy: 2.5 + Math.random() * 5.5,
           vz: (Math.random() - 0.5) * 9.5,
@@ -4564,24 +4594,26 @@
     }
 
     function spawnVfxTrail(x, y, z, colorHex, size = 0.18) {
-      if (state.qualityMode === "low") return;
-      if (worldState.trails.length > 90) return;
+      if (state.qualityMode !== "high") return;
+      if (worldState.trails.length >= 65) return;
       const tr = new THREE.Mesh(
-        new THREE.BoxGeometry(size, size, size),
+        SHARED_UNIT_BOX_GEO,
         new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.65 })
       );
+      tr.scale.setScalar(size);
       tr.position.set(x, y, z);
       scene.add(tr);
-      worldState.trails.push({ mesh: tr, life: 0.22, maxLife: 0.22 });
+      worldState.trails.push({ mesh: tr, baseScale: size, life: 0.22, maxLife: 0.22 });
     }
 
     function spawnSkillShockwave(x, y, z, colorHex = 0x38bdf8) {
-      if (state.qualityMode === "low" && worldState.shockwaves.length >= 6) return;
+      const maxSw = state.qualityMode === "high" ? 18 : 6;
+      if (worldState.shockwaves.length >= maxSw) return;
       const grp = new THREE.Group();
       const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
       const outerMat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.72 });
-      const inner = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.72, 24), innerMat);
-      const outer = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.35, 24), outerMat);
+      const inner = new THREE.Mesh(SHARED_SHOCK_INNER_GEO, innerMat);
+      const outer = new THREE.Mesh(SHARED_SHOCK_OUTER_GEO, outerMat);
       inner.rotation.x = -Math.PI / 2;
       outer.rotation.x = -Math.PI / 2;
       grp.add(inner, outer);
@@ -4591,33 +4623,38 @@
     }
 
     function spawnAirStepEffect(x, y, z) {
-      const grp = new THREE.Group();
-      const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
-      const outerMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
-      const discMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide, transparent: true, opacity: 0.38 });
-      const inner = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.48, 24), innerMat);
-      const outer = new THREE.Mesh(new THREE.RingGeometry(0.54, 0.82, 24), outerMat);
-      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.54, 24), discMat);
-      inner.rotation.x = -Math.PI / 2;
-      outer.rotation.x = -Math.PI / 2;
-      disc.rotation.x = -Math.PI / 2;
-      grp.add(disc, inner, outer);
-      grp.position.set(x, y + 0.06, z);
-      scene.add(grp);
-      worldState.shockwaves.push({ mesh: grp, innerMat, outerMat, discMat, expandScale: 2.6, life: 0.36, maxLife: 0.36 });
+      if (worldState.shockwaves.length < 14) {
+        const grp = new THREE.Group();
+        const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
+        const outerMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
+        const discMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide, transparent: true, opacity: 0.38 });
+        const inner = new THREE.Mesh(SHARED_AIRSTEP_INNER_GEO, innerMat);
+        const outer = new THREE.Mesh(SHARED_AIRSTEP_OUTER_GEO, outerMat);
+        const disc = new THREE.Mesh(SHARED_AIRSTEP_DISC_GEO, discMat);
+        inner.rotation.x = -Math.PI / 2;
+        outer.rotation.x = -Math.PI / 2;
+        disc.rotation.x = -Math.PI / 2;
+        grp.add(disc, inner, outer);
+        grp.position.set(x, y + 0.06, z);
+        scene.add(grp);
+        worldState.shockwaves.push({ mesh: grp, innerMat, outerMat, discMat, expandScale: 2.6, life: 0.36, maxLife: 0.36 });
+      }
 
-      for (let i = 0; i < 10; i++) {
-        const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.25;
+      const puffCount = state.qualityMode === "high" ? 10 : 4;
+      for (let i = 0; i < puffCount; i++) {
+        const ang = (i / puffCount) * Math.PI * 2 + Math.random() * 0.25;
         const spd = 4.2 + Math.random() * 2.2;
         const size = 0.16 + Math.random() * 0.10;
         const puff = new THREE.Mesh(
-          new THREE.BoxGeometry(size, size * 0.7, size),
-          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xffffff : 0xbae6fd, transparent: true, opacity: 0.9 })
+          SHARED_UNIT_BOX_GEO,
+          getSharedSparkMat(i % 2 === 0 ? 0xffffff : 0xbae6fd)
         );
+        puff.scale.set(size, size * 0.7, size);
         puff.position.set(x + Math.cos(ang) * 0.35, y + 0.08, z + Math.sin(ang) * 0.35);
         scene.add(puff);
         worldState.sparks.push({
           mesh: puff,
+          baseScale: size,
           vx: Math.cos(ang) * spd,
           vy: -0.6 + Math.random() * 1.4,
           vz: Math.sin(ang) * spd,
@@ -4657,7 +4694,7 @@
         grp.add(core, glow);
       }
       let hasLight = false;
-      if (state.qualityMode !== "low" && worldState.activeVfxLights < 6) {
+      if (state.qualityMode === "high" && worldState.activeVfxLights < 6) {
         const ptLight = new THREE.PointLight(colorHex, 2.2, 8);
         ptLight.position.copy(p2);
         grp.add(ptLight);
@@ -4698,7 +4735,7 @@
       );
       rock.add(crust, core, aura);
       let hasLight = false;
-      if (state.qualityMode !== "low" && worldState.activeVfxLights < 6) {
+      if (state.qualityMode === "high" && worldState.activeVfxLights < 6) {
         const mLight = new THREE.PointLight(0xf97316, 2.2, 11);
         rock.add(mLight);
         worldState.activeVfxLights++;
@@ -4829,9 +4866,9 @@
       const voxelMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
       const soilMesh = new THREE.InstancedMesh(bodyGeo, voxelMat, totalTiles);
       const capMesh = new THREE.InstancedMesh(capGeo, voxelMat, totalTiles);
-      soilMesh.castShadow = true;
+      soilMesh.castShadow = false;
       soilMesh.receiveShadow = true;
-      capMesh.castShadow = true;
+      capMesh.castShadow = false;
       capMesh.receiveShadow = true;
 
       const dummy = new THREE.Object3D();
@@ -4874,7 +4911,7 @@
         const tuftGeo = new THREE.BoxGeometry(0.12, 0.42, 0.12);
         const tuftMat = new THREE.MeshLambertMaterial({ color: biome === "wasteland" ? 0xfbbf24 : 0x16a34a });
         const tuftInst = new THREE.InstancedMesh(tuftGeo, tuftMat, grassTufts.length);
-        tuftInst.castShadow = true;
+        tuftInst.castShadow = false;
         grassTufts.forEach((gt, i) => {
           dummy.position.set(gt.x, gt.y + 0.2, gt.z);
           dummy.scale.set(1, 0.7 + (i % 3) * 0.25, 1);
@@ -4942,15 +4979,8 @@
         }
       };
 
-      // Duplicate border obstacles across ±96 so wrap edges look continuous
       worldState.obstacles.forEach(ob => {
         addObstacleVisual(ob, ob.x, ob.z);
-        const edgeThresh = WORLD_HALF - 48;
-        const shiftX = ob.x > edgeThresh ? -WORLD_SIZE : ob.x < -edgeThresh ? WORLD_SIZE : 0;
-        const shiftZ = ob.z > edgeThresh ? -WORLD_SIZE : ob.z < -edgeThresh ? WORLD_SIZE : 0;
-        if (shiftX) addObstacleVisual(ob, ob.x + shiftX, ob.z);
-        if (shiftZ) addObstacleVisual(ob, ob.x, ob.z + shiftZ);
-        if (shiftX && shiftZ) addObstacleVisual(ob, ob.x + shiftX, ob.z + shiftZ);
       });
 
       if (worldState.windFields.length > 0) {
@@ -5343,9 +5373,11 @@
       const canvas = document.getElementById("game-canvas");
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
       const isLowInit = state.qualityMode === "low";
+      const isHighInit = state.qualityMode === "high";
       renderer.setPixelRatio(isLowInit ? 1 : Math.min(window.devicePixelRatio, 2));
       renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.shadowMap.enabled = !isLowInit;
+      renderer.shadowMap.enabled = isHighInit;
+      renderer.shadowMap.autoUpdate = isHighInit;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.14;
@@ -6556,7 +6588,7 @@
       }
 
       document.getElementById("hud-mode-label").textContent = state.isSoloSession ? "單人模式" : isDeathmatch ? "💀 死鬥模式" : "共鬥模式";
-      document.getElementById("hud-seed-label").textContent = "♾️ 迴圈地圖";
+      document.getElementById("hud-seed-label").textContent = "🧱 空氣牆邊界";
       updateWeaponsHUD();
       syncOrbitBlades();
     }
@@ -6927,7 +6959,7 @@
       document.getElementById("exit-game-btn").textContent = "結束觀戰";
       document.getElementById("hud-zone-box").classList.toggle("hidden", state.isSoloSession || state.selectedMode !== "royale");
       document.getElementById("hud-mode-label").textContent = "👁️ 觀戰模式";
-      document.getElementById("hud-seed-label").textContent = "♾️ 迴圈地圖";
+      document.getElementById("hud-seed-label").textContent = "🧱 空氣牆邊界";
 
       subscribeRoomCombatStreams();
       showToast(`👁️ 已進入 ${state.spectateTargetName} 的世界觀戰（半透明・無敵・不留紀錄）`, "info");
@@ -7141,7 +7173,10 @@
     }
 
     function clampArena(v) {
-      return wrapCoord(v);
+      return Math.max(-ARENA_BOUND, Math.min(ARENA_BOUND, v));
+    }
+    function clampSpawn(v) {
+      return Math.max(-SPAWN_BOUND, Math.min(SPAWN_BOUND, v));
     }
 
     function syncOrbitBlades() {
@@ -7219,10 +7254,11 @@
       if (!state.isSoloSession && state.selectedMode === "royale") {
         Object.values(worldState.remotePlayers).forEach(rp => {
           if (!rp.data || rp.data.alive === false || rp.data.spectator) return;
-          const d = Math.hypot((rp.data.x || 0) - px, (rp.data.z || 0) - pz);
+          const rx = rp.data.x || 0, rz = rp.data.z || 0;
+          const d = Math.hypot(rx - px, rz - pz);
           if (d < 28 && d < bestDist) {
             bestDist = d;
-            best = { x: rp.data.x || 0, y: (rp.data.y || 0) + 0.9, z: rp.data.z || 0, isPlayer: true, ref: rp };
+            best = { x: rx, y: (rp.data.y || 0) + 0.9, z: rz, isPlayer: true, ref: rp };
           }
         });
       }
@@ -7267,7 +7303,7 @@
       }
 
       let hasLight = false;
-      if (state.qualityMode !== "low" && worldState.activeVfxLights < 6) {
+      if (state.qualityMode === "high" && worldState.activeVfxLights < 6) {
         const pLight = new THREE.PointLight(colorHex, 1.35, 6);
         grp.add(pLight);
         worldState.activeVfxLights++;
@@ -8155,7 +8191,7 @@
               const hx = ob.hx !== undefined ? ob.hx : ob.r;
               const hz = ob.hz !== undefined ? ob.hz : ob.r;
               if (p.y < obY + obH - 0.35 && p.y + 2.0 > obY + 0.1) {
-                if (Math.abs(wrappedDelta(ob.x, tx)) < hx + 0.45 && Math.abs(wrappedDelta(ob.z, tz)) < hz + 0.45) {
+                if (Math.abs(tx - ob.x) < hx + 0.45 && Math.abs(tz - ob.z) < hz + 0.45) {
                   return true;
                 }
               }
@@ -8180,8 +8216,8 @@
         if (p.grounded || p.vy <= 0) {
           peers.forEach(peer => {
             if (p.y >= peer.y + cubeHeight - 0.38 || p.y + cubeHeight <= peer.y + 0.1) return;
-            let dx = wrappedDelta(peer.x, p.x);
-            let dz = wrappedDelta(peer.z, p.z);
+            let dx = p.x - peer.x;
+            let dz = p.z - peer.z;
             if (Math.abs(dx) < 0.01 && Math.abs(dz) < 0.01) {
               dx = Math.sin(p.facing || 0) * 0.05 || 0.05;
               dz = Math.cos(p.facing || 0) * 0.05;
@@ -8203,8 +8239,8 @@
                   const hx = ob.hx !== undefined ? ob.hx : ob.r;
                   const hz = ob.hz !== undefined ? ob.hz : ob.r;
                   if (p.y < obY + obH - 0.35 && p.y + 2.0 > obY + 0.1 &&
-                      Math.abs(wrappedDelta(ob.x, candX)) < hx + 0.45 &&
-                      Math.abs(wrappedDelta(ob.z, candZ)) < hz + 0.45) {
+                      Math.abs(candX - ob.x) < hx + 0.45 &&
+                      Math.abs(candZ - ob.z) < hz + 0.45) {
                     obBlocked = true;
                     break;
                   }
@@ -8238,7 +8274,7 @@
           const obH = ob.h !== undefined ? ob.h : 4.0;
           const hx = ob.hx !== undefined ? ob.hx : ob.r;
           const hz = ob.hz !== undefined ? ob.hz : ob.r;
-          if (Math.abs(wrappedDelta(ob.x, p.x)) < hx + 0.45 && Math.abs(wrappedDelta(ob.z, p.z)) < hz + 0.45) {
+          if (Math.abs(p.x - ob.x) < hx + 0.45 && Math.abs(p.z - ob.z) < hz + 0.45) {
             const obTop = obY + obH;
             if (p.y >= obTop - 0.55 && p.vy <= 0) {
               groundY = Math.max(groundY, obTop);
@@ -8246,8 +8282,8 @@
           }
         }
         peers.forEach(peer => {
-          const dx = wrappedDelta(peer.x, p.x);
-          const dz = wrappedDelta(peer.z, p.z);
+          const dx = p.x - peer.x;
+          const dz = p.z - peer.z;
           if (Math.abs(dx) < boxSize && Math.abs(dz) < boxSize) {
             const peerTop = peer.y + cubeHeight;
             if (p.y >= peerTop - 0.55 && p.vy <= 0) {
@@ -8723,7 +8759,7 @@
         sp.mesh.position.x += sp.vx * dt;
         sp.mesh.position.y += sp.vy * dt;
         sp.mesh.position.z += sp.vz * dt;
-        const sc = Math.max(0.1, sp.life / (sp.maxLife || 0.34));
+        const sc = (sp.baseScale || 0.2) * Math.max(0.1, sp.life / (sp.maxLife || 0.34));
         sp.mesh.scale.setScalar(sc);
         if (sp.life <= 0) {
           scene.remove(sp.mesh);
@@ -8735,10 +8771,11 @@
         const tr = worldState.trails[i];
         tr.life -= dt;
         const ratio = Math.max(0, tr.life / tr.maxLife);
-        tr.mesh.scale.setScalar(0.35 + ratio * 0.65);
+        tr.mesh.scale.setScalar((tr.baseScale || 0.18) * (0.35 + ratio * 0.65));
         tr.mesh.material.opacity = 0.6 * ratio;
         if (tr.life <= 0) {
           scene.remove(tr.mesh);
+          if (tr.mesh.material) tr.mesh.material.dispose();
           worldState.trails.splice(i, 1);
         }
       }
@@ -8754,6 +8791,9 @@
         if (sw.discMat) sw.discMat.opacity = 0.38 * (1 - prog);
         if (sw.life <= 0) {
           scene.remove(sw.mesh);
+          if (sw.innerMat) sw.innerMat.dispose();
+          if (sw.outerMat) sw.outerMat.dispose();
+          if (sw.discMat) sw.discMat.dispose();
           worldState.shockwaves.splice(i, 1);
         }
       }
@@ -8927,7 +8967,9 @@
                 }
                 if (nearestRp) {
                   hitSet.add(nearestRp);
-                  const tx = nearestRp.data.x || 0, ty = nearestRp.data.y || 0, tz = nearestRp.data.z || 0;
+                  const tx = nearestRp.data.x || 0;
+                  const ty = nearestRp.data.y || 0;
+                  const tz = nearestRp.data.z || 0;
                   dealPvpDamage(nearestRp, (26 + wState.level * 7) * (wState.level >= 18 ? 2 : 1), curX, curZ, 0);
                   spawnLightningBolt(curX, curY, curZ, tx, ty, tz, 0xfacc15);
                   broadcastVfx({ kind: "bolt", x1: curX, y1: curY, z1: curZ, x2: tx, y2: ty, z2: tz, color: 0xfacc15 });
@@ -8936,10 +8978,12 @@
                   hitSet.add(nearest);
                   damageMonster(nearest, (28 + wState.level * 8) * (wState.level >= 18 ? 2 : 1), curX, curZ);
                   nearest.stun = 0.5;
+                  const nx = nearest.x;
                   const ny = getTerrainHeight(nearest.x, nearest.z);
-                  spawnLightningBolt(curX, curY, curZ, nearest.x, ny, nearest.z, 0xfacc15);
-                  broadcastVfx({ kind: "bolt", x1: curX, y1: curY, z1: curZ, x2: nearest.x, y2: ny, z2: nearest.z, color: 0xfacc15 });
-                  curX = nearest.x; curY = ny; curZ = nearest.z;
+                  const nz = nearest.z;
+                  spawnLightningBolt(curX, curY, curZ, nx, ny, nz, 0xfacc15);
+                  broadcastVfx({ kind: "bolt", x1: curX, y1: curY, z1: curZ, x2: nx, y2: ny, z2: nz, color: 0xfacc15 });
+                  curX = nx; curY = ny; curZ = nz;
                 } else {
                   break;
                 }
@@ -8959,10 +9003,7 @@
             worldState.bossSpawnCount = (worldState.bossSpawnCount || 0) + 1;
             const bossTier = worldState.bossSpawnCount;
             const bossMult = Math.pow(2, bossTier);
-            const ang = Math.random() * Math.PI * 2;
-            const dist = 18 + Math.random() * 6;
-            const bx = clampArena(p.x + Math.cos(ang) * dist);
-            const bz = clampArena(p.z + Math.sin(ang) * dist);
+            const { x: bx, z: bz } = getSafeSpawnPoint(p.x, p.z, 18, 24);
             const roll = Math.random();
             const bType = roll < 0.45 ? "golem" : roll < 0.8 ? "goblin" : "slime";
             const scaleHp = 1 + worldState.elapsed * 0.015;
@@ -8985,10 +9026,7 @@
 
           if (worldState.elapsed >= 58 && !worldState.cupIntroSpawned) {
             worldState.cupIntroSpawned = true;
-            const ang = Math.random() * Math.PI * 2;
-            const dist = 16 + Math.random() * 6;
-            const mx = clampArena(p.x + Math.cos(ang) * dist);
-            const mz = clampArena(p.z + Math.sin(ang) * dist);
+            const { x: mx, z: mz } = getSafeSpawnPoint(p.x, p.z, 16, 22);
             const scaleHp = 1 + worldState.elapsed * 0.015;
             const maxHp = 65 * scaleHp;
             const mesh = createMonsterMesh("cup", false);
@@ -9007,10 +9045,7 @@
             if (!worldState.bossCarIntroSpawned) {
               worldState.bossCarIntroSpawned = true;
               worldState.bossCarTimer = 20;
-              const ang = Math.random() * Math.PI * 2;
-              const dist = 10 + Math.random() * 8;
-              const cx = clampArena(p.x + Math.cos(ang) * dist);
-              const cz = clampArena(p.z + Math.sin(ang) * dist);
+              const { x: cx, z: cz } = getSafeSpawnPoint(p.x, p.z, 10, 18);
               spawnBossCar(cx, getTerrainHeight(cx, cz), cz);
               showToast("🗑️ 地圖上出現了「霸主的子母車」！碰觸會有隨機效果！", "info");
             } else {
@@ -9018,10 +9053,7 @@
               if (worldState.bossCarTimer <= 0) {
                 worldState.bossCarTimer = 20;
                 if (worldState.bossCars.length < 5) {
-                  const ang = Math.random() * Math.PI * 2;
-                  const dist = 10 + Math.random() * 10;
-                  const cx = clampArena(p.x + Math.cos(ang) * dist);
-                  const cz = clampArena(p.z + Math.sin(ang) * dist);
+                  const { x: cx, z: cz } = getSafeSpawnPoint(p.x, p.z, 10, 20);
                   spawnBossCar(cx, getTerrainHeight(cx, cz), cz);
                 }
               }
@@ -9061,10 +9093,7 @@
 
           if (worldState.elapsed >= worldState.nextBaoziTime && worldState.baoziStalls.length < 2) {
             worldState.nextBaoziTime = worldState.elapsed + 40 + Math.random() * 25;
-            const ang = Math.random() * Math.PI * 2;
-            const dist = 10 + Math.random() * 10;
-            const bx = clampArena(p.x + Math.cos(ang) * dist);
-            const bz = clampArena(p.z + Math.sin(ang) * dist);
+            const { x: bx, z: bz } = getSafeSpawnPoint(p.x, p.z, 10, 20);
             const by = getTerrainHeight(bx, bz);
             spawnBaoziStall(bx, by, bz);
             playSfx("skill");
@@ -9078,10 +9107,7 @@
 
           if (worldState.elapsed >= worldState.nextFrenzyTime && worldState.frenzyTotems.length < 1) {
             worldState.nextFrenzyTime = worldState.elapsed + 45 + Math.random() * 25;
-            const ang = Math.random() * Math.PI * 2;
-            const dist = 10 + Math.random() * 10;
-            const fx = clampArena(p.x + Math.cos(ang) * dist);
-            const fz = clampArena(p.z + Math.sin(ang) * dist);
+            const { x: fx, z: fz } = getSafeSpawnPoint(p.x, p.z, 10, 20);
             const fy = getTerrainHeight(fx, fz);
             spawnFrenzyTotem(fx, fy, fz);
             playSfx("skill");
@@ -9090,10 +9116,7 @@
           }
 
           if (worldState.elapsed >= worldState.nextTonpaTime && !worldState.evilTonpa) {
-            const ang = Math.random() * Math.PI * 2;
-            const dist = 11 + Math.random() * 6;
-            const tx = clampArena(p.x + Math.cos(ang) * dist);
-            const tz = clampArena(p.z + Math.sin(ang) * dist);
+            const { x: tx, z: tz } = getSafeSpawnPoint(p.x, p.z, 11, 17);
             const ty = getTerrainHeight(tx, tz);
             const rig = buildEvilTonpaRig("邪惡東巴");
             rig.root.position.set(tx, ty, tz);
@@ -9158,10 +9181,7 @@
           const maxMonstersCap = worldState.frenzySpawnTime > 0 ? 75 : 45;
           if (worldState.spawnTimer <= 0 && worldState.monsters.length < maxMonstersCap) {
             worldState.spawnTimer = Math.max(0.4, 1.0 - worldState.elapsed * 0.005);
-            const ang = Math.random() * Math.PI * 2;
-            const dist = 20 + Math.random() * 10;
-            const mx = clampArena(p.x + Math.cos(ang) * dist);
-            const mz = clampArena(p.z + Math.sin(ang) * dist);
+            const { x: mx, z: mz } = getSafeSpawnPoint(p.x, p.z, 20, 30);
             const roll = Math.random();
             let type;
             if (worldState.elapsed >= 58 && roll < 0.22) {
@@ -9239,8 +9259,8 @@
               const dx = p.x - m.x;
               const dz = p.z - m.z;
               const d = Math.hypot(dx, dz) || 1;
-              m.x += (dx / d) * m.speed * dt;
-              m.z += (dz / d) * m.speed * dt;
+              m.x = clampArena(m.x + (dx / d) * m.speed * dt);
+              m.z = clampArena(m.z + (dz / d) * m.speed * dt);
               m.mesh.body.rotation.y = Math.atan2(dx, dz);
               if (m.type !== "cup" && m.y <= my + 0.05 && p.y > my + 0.75 && d < (m.radius + 4.2)) {
                 m.vy = Math.min(16, 10.5 + (p.y - my) * 1.15);
@@ -9256,8 +9276,8 @@
           } else if (m.targetX !== undefined) {
             const dx = m.targetX - m.x;
             const dz = m.targetZ - m.z;
-            m.x += dx * 0.25;
-            m.z += dz * 0.25;
+            m.x = clampArena(m.x + dx * 0.25);
+            m.z = clampArena(m.z + dz * 0.25);
             if (m.targetY !== undefined) m.y += (m.targetY - m.y) * 0.28;
             else m.y = my;
             if (Math.hypot(dx, dz) > 0.02) m.mesh.body.rotation.y = Math.atan2(dx, dz);
@@ -9310,7 +9330,7 @@
             m.mesh.body.rotation.z = Math.sin(m.anim) * 0.05;
           }
 
-          const dMe = Math.hypot(p.x - m.x, p.z - m.z);
+          const dMe = Math.hypot(m.x - p.x, m.z - p.z);
           if (!state.isSpectating && dMe < m.radius + 0.55 && Math.abs(p.y - m.y) < (m.isBoss ? 3.2 : 1.65) && p.alive) {
             applyDamageToLocalPlayer(m.dmg || (m.type === "golem" ? 18 : 10), m.x, m.z);
           }
@@ -9323,8 +9343,8 @@
         if (worldState.evilTonpa) {
           const tp = worldState.evilTonpa;
           if (!worldState.isHost && tp.targetX !== undefined) {
-            tp.x += (tp.targetX - tp.x) * 0.25;
-            tp.z += (tp.targetZ - tp.z) * 0.25;
+            tp.x = clampArena(tp.x + (tp.targetX - tp.x) * 0.25);
+            tp.z = clampArena(tp.z + (tp.targetZ - tp.z) * 0.25);
             tp.y = tp.targetY !== undefined ? tp.targetY : getTerrainHeight(tp.x, tp.z);
           }
           tp.anim = (tp.anim || 0) + dt * 11;
@@ -9346,7 +9366,7 @@
           if (!state.isSpectating && p.alive && !p.levelUpInvuln) {
             const streamX = tp.x + Math.sin(tp.facing) * 0.9;
             const streamZ = tp.z + Math.cos(tp.facing) * 0.9;
-            if ((Math.hypot(p.x - streamX, p.z - streamZ) < 1.35 || Math.hypot(p.x - tp.x, p.z - tp.z) < 1.25) && Math.abs(p.y - tp.y) < 1.9) {
+            if ((Math.hypot(streamX - p.x, streamZ - p.z) < 1.35 || Math.hypot(tp.x - p.x, tp.z - p.z) < 1.25) && Math.abs(p.y - tp.y) < 1.9) {
               const wasDebuffed = p.peeDebuffTime > 0;
               p.peeDebuffTime = 3.0;
               p.slowTime = Math.max(p.slowTime, 3.0);
@@ -9424,7 +9444,7 @@
           if (sp.propBlade) sp.propBlade.rotation.z += dt * 28;
           while (sp.dropTimers.length > 0 && sp.elapsed >= sp.dropTimers[0]) {
             sp.dropTimers.shift();
-            spawnGpuDrop(clampArena(sp.x), sp.y - 0.6, clampArena(sp.z));
+            spawnGpuDrop(clampSpawn(sp.x), sp.y - 0.6, clampSpawn(sp.z));
             spawnHitSparks(sp.x, sp.y - 0.6, sp.z, 0x4ade80, 8);
           }
           if (sp.life <= 0) {
@@ -9523,9 +9543,7 @@
             spawnHitSparks(ft.x, ft.y + 1.0, ft.z, 0xfacc15, 16);
 
             // Spawn 1 knife-wielding MapleStory Killer chasing the player
-            const kAng = Math.random() * Math.PI * 2;
-            const kx = clampArena(p.x + Math.cos(kAng) * 9.5);
-            const kz = clampArena(p.z + Math.sin(kAng) * 9.5);
+            const { x: kx, z: kz } = getSafeSpawnPoint(p.x, p.z, 9.5, 9.5);
             const ky = getTerrainHeight(kx, kz);
             const kMesh = createMonsterMesh("killer", true);
             kMesh.group.position.set(kx, ky, kz);
@@ -9553,8 +9571,8 @@
           const ch = worldState.chests[i];
           ch.anim += dt * 3;
           ch.mesh.rotation.y += dt * 1.4;
-          ch.mesh.position.y = ch.y + 0.08 + Math.sin(ch.anim) * 0.10;
-          if (!state.isSpectating && p.alive && Math.hypot(p.x - ch.x, p.z - ch.z) < 2.2) {
+          ch.mesh.position.set(ch.x, ch.y + 0.08 + Math.sin(ch.anim) * 0.10, ch.z);
+          if (!state.isSpectating && p.alive && Math.hypot(ch.x - p.x, ch.z - p.z) < 2.2) {
             scene.remove(ch.mesh);
             worldState.chests.splice(i, 1);
             playSfx("levelup");
@@ -9608,8 +9626,15 @@
           }
         }
 
-        // Update Remote Players' UI billboard, hit flash, AND Orbiting Blades!
+        // Update Remote Players' wrapped position, UI billboard, hit flash, AND Orbiting Blades!
         Object.values(worldState.remotePlayers).forEach(rp => {
+          if (rp.data) {
+            rp.rig.root.position.set(
+              rp.data.x || 0,
+              rp.data.y || 0,
+              rp.data.z || 0
+            );
+          }
           rp.rig.uiGroup.lookAt(camera.position);
           if (rp.hitFlash > 0) rp.hitFlash -= dt;
           setGroupHitFlash(rp.rig.bodyPivot, rp.hitFlash > 0 || !!rp.remoteDamaged);
@@ -9772,7 +9797,7 @@
             spawnVfxTrail(ep.x, ep.y, ep.z, ep.homing ? 0xef4444 : 0xfacc15, 0.16);
           }
 
-          if (!state.isSpectating && p.alive && Math.hypot(p.x - ep.x, p.z - ep.z) < 0.95 && Math.abs(p.y + 0.9 - ep.y) < 1.6) {
+          if (!state.isSpectating && p.alive && Math.hypot(ep.x - p.x, ep.z - p.z) < 0.95 && Math.abs(p.y + 0.9 - ep.y) < 1.6) {
             applyDamageToLocalPlayer(ep.dmg || 12, ep.x, ep.z);
             scene.remove(ep.mesh);
             worldState.enemyProjectiles.splice(i, 1);
@@ -9850,14 +9875,17 @@
           }
         }
 
-        const dummy = new THREE.Object3D();
+        if (!worldState._gemDummy) worldState._gemDummy = new THREE.Object3D();
+        const dummy = worldState._gemDummy;
         let gIdx = 0;
         for (let i = worldState.gems.length - 1; i >= 0; i--) {
           const gm = worldState.gems[i];
-          const d = Math.hypot(p.x - gm.x, p.z - gm.z);
+          const gdx = p.x - gm.x;
+          const gdz = p.z - gm.z;
+          const d = Math.hypot(gdx, gdz);
           if (!state.isSpectating && (d < cls.magnet || gm.magnetized)) {
-            gm.x += ((p.x - gm.x) / (d || 1)) * 16 * dt;
-            gm.z += ((p.z - gm.z) / (d || 1)) * 16 * dt;
+            gm.x = clampArena(gm.x + (gdx / (d || 1)) * 16 * dt);
+            gm.z = clampArena(gm.z + (gdz / (d || 1)) * 16 * dt);
           }
           if (!state.isSpectating && d < 1.15 && p.alive) {
             p.xp += gm.val;
@@ -9925,48 +9953,64 @@
           }
         }
 
+        if (!worldState._hudCache) worldState._hudCache = {};
+        const hc = worldState._hudCache;
         const mins = String(Math.floor(worldState.elapsed / 60)).padStart(2, "0");
         const secs = String(Math.floor(worldState.elapsed % 60)).padStart(2, "0");
-        document.getElementById("hud-timer").textContent = `${mins}:${secs}`;
-        if (!state.isSpectating) {
-          document.getElementById("hud-level").textContent = `LV ${p.level}`;
-          document.getElementById("hud-kills").textContent = `💀 ${p.kills}`;
-          document.getElementById("hud-hp-bar").style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
-          document.getElementById("hud-hp-text").textContent = `HP ${Math.max(0, Math.round(p.hp))} / ${p.maxHp}`;
-          document.getElementById("hud-xp-bar").style.width = `${Math.min(100, (p.xp / p.nextXp) * 100)}%`;
-          document.getElementById("hud-score-text").textContent = `分數: ${Math.floor(p.score)}`;
+        const timerStr = `${mins}:${secs}`;
+        if (hc.timer !== timerStr) {
+          hc.timer = timerStr;
+          document.getElementById("hud-timer").textContent = timerStr;
+        }
+        if (!state.isSpectating && now - (hc.lastStatusAt || 0) > 60) {
+          hc.lastStatusAt = now;
+          const lvStr = `LV ${p.level}`;
+          if (hc.lv !== lvStr) { hc.lv = lvStr; document.getElementById("hud-level").textContent = lvStr; }
+          const killStr = `💀 ${p.kills}`;
+          if (hc.kills !== killStr) { hc.kills = killStr; document.getElementById("hud-kills").textContent = killStr; }
+          const hpPct = `${Math.max(0, (p.hp / p.maxHp) * 100).toFixed(1)}%`;
+          if (hc.hpPct !== hpPct) { hc.hpPct = hpPct; document.getElementById("hud-hp-bar").style.width = hpPct; }
+          const hpTxt = `HP ${Math.max(0, Math.round(p.hp))} / ${p.maxHp}`;
+          if (hc.hpTxt !== hpTxt) { hc.hpTxt = hpTxt; document.getElementById("hud-hp-text").textContent = hpTxt; }
+          const xpPct = `${Math.min(100, (p.xp / p.nextXp) * 100).toFixed(1)}%`;
+          if (hc.xpPct !== xpPct) { hc.xpPct = xpPct; document.getElementById("hud-xp-bar").style.width = xpPct; }
+          const scoreStr = `分數: ${Math.floor(p.score)}`;
+          if (hc.score !== scoreStr) { hc.score = scoreStr; document.getElementById("hud-score-text").textContent = scoreStr; }
         }
 
         const cdOverlay = document.getElementById("skill-cd-overlay");
         if (p.skillCdLeft > 0) {
-          cdOverlay.classList.remove("hidden");
-          cdOverlay.textContent = p.skillCdLeft.toFixed(1);
-        } else {
+          const cdStr = p.skillCdLeft.toFixed(1);
+          if (!hc.cdOpen) { hc.cdOpen = true; cdOverlay.classList.remove("hidden"); }
+          if (hc.cdStr !== cdStr) { hc.cdStr = cdStr; cdOverlay.textContent = cdStr; }
+        } else if (hc.cdOpen !== false) {
+          hc.cdOpen = false;
           cdOverlay.classList.add("hidden");
         }
 
-        const rpBox = document.getElementById("hud-remote-players");
-        const rEntries = Object.values(worldState.remotePlayers);
-        if (rEntries.length === 0 && worldState.aiRivals.length === 0) {
-          rpBox.innerHTML = `<div class="text-slate-400">單人獨行中...</div>`;
-        } else {
-          rpBox.innerHTML = "";
-          rEntries.forEach(rp => {
-            const row = document.createElement("div");
-            row.className = "flex justify-between font-semibold";
-            if (rp.data.spectator) {
-              row.innerHTML = `<span class="truncate text-cyan-300">👁️ ${escapeHtml(rp.data.nickname || "玩家")}</span><span class="text-cyan-400">觀戰</span>`;
-            } else {
-              row.innerHTML = `<span class="truncate">Lv.${rp.data.level || 1} ${escapeHtml(rp.data.nickname || "玩家")}</span><span>💀${rp.data.kills || 0}</span>`;
-            }
-            rpBox.appendChild(row);
-          });
-          worldState.aiRivals.forEach(b => {
-            const row = document.createElement("div");
-            row.className = `flex justify-between ${b.alive ? "text-rose-300" : "text-slate-600 line-through"}`;
-            row.innerHTML = `<span>🤖 ${b.name}</span><span>${b.alive ? Math.round(b.hp) + "HP" : "淘汰"}</span>`;
-            rpBox.appendChild(row);
-          });
+        if (now - (hc.lastRpAt || 0) > 250) {
+          hc.lastRpAt = now;
+          const rpBox = document.getElementById("hud-remote-players");
+          const rEntries = Object.values(worldState.remotePlayers);
+          let rpHtml = "";
+          if (rEntries.length === 0 && worldState.aiRivals.length === 0) {
+            rpHtml = `<div class="text-slate-400">單人獨行中...</div>`;
+          } else {
+            rEntries.forEach(rp => {
+              if (rp.data.spectator) {
+                rpHtml += `<div class="flex justify-between font-semibold"><span class="truncate text-cyan-300">👁️ ${escapeHtml(rp.data.nickname || "玩家")}</span><span class="text-cyan-400">觀戰</span></div>`;
+              } else {
+                rpHtml += `<div class="flex justify-between font-semibold"><span class="truncate">Lv.${rp.data.level || 1} ${escapeHtml(rp.data.nickname || "玩家")}</span><span>💀${rp.data.kills || 0}</span></div>`;
+              }
+            });
+            worldState.aiRivals.forEach(b => {
+              rpHtml += `<div class="flex justify-between ${b.alive ? "text-rose-300" : "text-slate-600 line-through"}"><span>🤖 ${b.name}</span><span>${b.alive ? Math.round(b.hp) + "HP" : "淘汰"}</span></div>`;
+            });
+          }
+          if (hc.rpHtml !== rpHtml) {
+            hc.rpHtml = rpHtml;
+            rpBox.innerHTML = rpHtml;
+          }
         }
       }
 
