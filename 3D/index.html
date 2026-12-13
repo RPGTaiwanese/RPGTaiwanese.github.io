@@ -304,6 +304,10 @@
         <button id="lobby-mute-btn" aria-label="音效開關" title="音效開關" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-sm sm:text-base font-bold">
           🔊
         </button>
+
+        <button id="lobby-fullscreen-btn" aria-label="切換全螢幕" title="切換全螢幕" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-mono font-black whitespace-nowrap">
+          [ ]
+        </button>
       </div>
     </header>
 
@@ -621,6 +625,7 @@
         <button id="exit-game-btn" class="bg-rose-600/90 hover:bg-rose-500 text-white text-sm font-bold px-3.5 py-1.5 rounded-lg shadow">撤退大廳</button>
         <button id="game-settings-btn" title="遊戲設定" class="bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-white text-sm font-bold px-2.5 py-1.5 rounded-lg">⚙️</button>
         <button id="game-mute-btn" class="bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-white text-sm font-bold px-3 py-1.5 rounded-lg">🔊</button>
+        <button id="game-fullscreen-btn" aria-label="切換全螢幕" title="切換全螢幕" class="bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-white text-xs sm:text-sm font-mono font-black px-2.5 py-1.5 rounded-lg whitespace-nowrap">[ ]</button>
       </div>
       <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2.5 text-xs w-52 pointer-events-none">
         <div class="font-bold text-cyan-400 mb-1 flex justify-between">
@@ -1548,6 +1553,66 @@
       };
       document.getElementById("lobby-mute-btn").addEventListener("click", toggleMute);
       document.getElementById("game-mute-btn").addEventListener("click", toggleMute);
+
+      const getFullscreenElement = () =>
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement ||
+        null;
+
+      const updateFullscreenButtons = () => {
+        const isFs = Boolean(getFullscreenElement());
+        const label = isFs ? "][" : "[ ]";
+        const tip = isFs ? "退出全螢幕" : "切換全螢幕";
+        ["lobby-fullscreen-btn", "game-fullscreen-btn"].forEach((id) => {
+          const btn = document.getElementById(id);
+          if (!btn) return;
+          btn.textContent = label;
+          btn.title = tip;
+          btn.classList.toggle("border-cyan-400", isFs);
+          btn.classList.toggle("text-cyan-300", isFs);
+        });
+      };
+
+      const toggleFullscreen = async () => {
+        const rootEl = document.documentElement;
+        try {
+          if (!getFullscreenElement()) {
+            if (rootEl.requestFullscreen) {
+              await rootEl.requestFullscreen();
+            } else if (rootEl.webkitRequestFullscreen) {
+              await rootEl.webkitRequestFullscreen();
+            } else if (rootEl.mozRequestFullScreen) {
+              await rootEl.mozRequestFullScreen();
+            } else if (rootEl.msRequestFullscreen) {
+              await rootEl.msRequestFullscreen();
+            }
+          } else {
+            if (document.exitFullscreen) {
+              await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              await document.webkitExitFullscreen();
+            } else if (document.mozCancelFullScreen) {
+              await document.mozCancelFullScreen();
+            } else if (document.msExitFullscreen) {
+              await document.msExitFullscreen();
+            }
+          }
+        } catch (_) {
+          if (typeof showToast === "function") {
+            showToast("目前環境或瀏覽器不支援切換全螢幕", "error");
+          }
+        }
+        updateFullscreenButtons();
+      };
+
+      document.getElementById("lobby-fullscreen-btn").addEventListener("click", toggleFullscreen);
+      document.getElementById("game-fullscreen-btn").addEventListener("click", toggleFullscreen);
+      ["fullscreenchange", "webkitfullscreenchange", "mozfullscreenchange", "MSFullscreenChange"].forEach((evt) => {
+        document.addEventListener(evt, updateFullscreenButtons);
+      });
+      updateFullscreenButtons();
 
       window.applyPerformanceQuality = () => {
         const isLow = state.qualityMode === "low";
