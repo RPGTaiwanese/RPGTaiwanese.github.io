@@ -187,7 +187,7 @@
 
   <!-- SETTINGS MODAL (Volume & Performance Quality) -->
   <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/45 flex items-center justify-center p-4 pointer-events-auto">
-    <div class="voxel-card rounded-2xl p-5 max-w-md w-full flex flex-col gap-4 border-2 border-cyan-400/80 shadow-2xl">
+    <div class="voxel-card rounded-2xl p-5 max-w-md w-full max-h-[90vh] overflow-y-auto flex flex-col gap-4 border-2 border-cyan-400/80 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
         <h3 class="text-lg sm:text-xl font-black text-cyan-300">⚙️ 系統設定</h3>
         <button id="close-settings-btn" type="button" class="voxel-btn bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white text-xs font-bold px-3 py-1.5 rounded-lg">關閉 ✕</button>
@@ -211,21 +211,36 @@
       <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-3.5 flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
           <span class="text-sm font-black text-white">⚡ 效能設定</span>
-          <span id="quality-badge" class="text-xs font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">目前：高</span>
+          <span id="quality-badge" class="text-xs font-black px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/40">目前：低下</span>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button id="quality-high-btn" type="button" class="voxel-btn rounded-xl p-2.5 text-left border-2 transition-all">
-            <div class="text-sm font-black text-white">高（電腦預設）</div>
-            <div class="text-[11px] text-slate-300 mt-0.5">完整即時陰影、正常解析度與全粒子特效</div>
-          </button>
-          <button id="quality-medium-btn" type="button" class="voxel-btn rounded-xl p-2.5 text-left border-2 transition-all">
-            <div class="text-sm font-black text-white">中（手機預設）</div>
-            <div class="text-[11px] text-slate-300 mt-0.5">正常解析度，關閉陰影、點光源與多餘特效</div>
-          </button>
-          <button id="quality-low-btn" type="button" class="voxel-btn rounded-xl p-2.5 text-left border-2 transition-all">
-            <div class="text-sm font-black text-white">低（極致順暢）</div>
-            <div class="text-[11px] text-slate-300 mt-0.5">降解析度並關閉陰影、點光源與粒子</div>
-          </button>
+        <input id="quality-slider" type="range" min="0" max="4" step="1" value="1" class="w-full accent-emerald-400 cursor-pointer" />
+        <div class="grid grid-cols-5 text-[11px] font-bold text-slate-400 text-center">
+          <button type="button" data-quality-step="0" class="quality-step-label hover:text-white transition-colors py-0.5 cursor-pointer">極低</button>
+          <button type="button" data-quality-step="1" class="quality-step-label hover:text-white transition-colors py-0.5 cursor-pointer">低下(預設)</button>
+          <button type="button" data-quality-step="2" class="quality-step-label hover:text-white transition-colors py-0.5 cursor-pointer">低</button>
+          <button type="button" data-quality-step="3" class="quality-step-label hover:text-white transition-colors py-0.5 cursor-pointer">中</button>
+          <button type="button" data-quality-step="4" class="quality-step-label hover:text-white transition-colors py-0.5 cursor-pointer">高</button>
+        </div>
+        <div id="quality-desc" class="text-[11px] text-slate-300 bg-slate-950/70 border border-slate-800 rounded-lg px-2.5 py-2 leading-relaxed">
+          低下（電腦／手機預設）：地圖材質同「低」，關閉陰影、點光源與多餘粒子
+        </div>
+      </div>
+
+      <!-- Resolution Control -->
+      <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-3.5 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-black text-white">🖥️ 解析度設定</span>
+          <span id="resolution-badge" class="text-xs font-black px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">目前：正常 (1.0x)</span>
+        </div>
+        <input id="resolution-slider" type="range" min="0" max="3" step="1" value="2" class="w-full accent-cyan-400 cursor-pointer" />
+        <div class="grid grid-cols-4 text-[11px] font-bold text-slate-400 text-center">
+          <button type="button" data-res-step="0" class="res-step-label hover:text-white transition-colors py-0.5 cursor-pointer">極低 0.5x</button>
+          <button type="button" data-res-step="1" class="res-step-label hover:text-white transition-colors py-0.5 cursor-pointer">低 0.75x</button>
+          <button type="button" data-res-step="2" class="res-step-label hover:text-white transition-colors py-0.5 cursor-pointer">正常(預設)</button>
+          <button type="button" data-res-step="3" class="res-step-label hover:text-white transition-colors py-0.5 cursor-pointer">高畫質</button>
+        </div>
+        <div id="resolution-desc" class="text-[11px] text-slate-300 bg-slate-950/70 border border-slate-800 rounded-lg px-2.5 py-2 leading-relaxed">
+          正常（電腦／手機預設）：標準 1.0x 渲染解析度，兼顧清晰度與流暢度
         </div>
       </div>
     </div>
@@ -918,12 +933,19 @@
         } catch (_) { return 1.0; }
       })(),
       qualityMode: (() => {
-        const isMobile = (typeof window !== "undefined" && window.innerWidth <= 768) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
-        const fallback = isMobile ? "medium" : "high";
+        const fallback = "veryLow";
         try {
           const saved = localStorage.getItem("baha_quality");
-          if (saved === "high" || saved === "medium" || saved === "low") return saved;
+          if (saved === "high" || saved === "medium" || saved === "low" || saved === "veryLow" || saved === "ultraLow") return saved;
           if (saved === "mediumLow") return "medium";
+          return fallback;
+        } catch (_) { return fallback; }
+      })(),
+      resolutionMode: (() => {
+        const fallback = "normal";
+        try {
+          const saved = localStorage.getItem("baha_resolution");
+          if (saved === "lowest" || saved === "low" || saved === "normal" || saved === "high") return saved;
           return fallback;
         } catch (_) { return fallback; }
       })(),
@@ -1789,30 +1811,220 @@
       });
       updateFullscreenButtons();
 
+      const _ultraLowBasicMatCache = new WeakMap();
+      window.getUltraLowBasicMaterial = (origMat) => {
+        if (!origMat || origMat.isMeshBasicMaterial) return origMat;
+        if (_ultraLowBasicMatCache.has(origMat)) return _ultraLowBasicMatCache.get(origMat);
+        const params = {
+          color: origMat.color ? origMat.color.clone() : new THREE.Color(0xffffff),
+          transparent: !!origMat.transparent,
+          opacity: origMat.opacity !== undefined ? origMat.opacity : 1,
+          side: origMat.side !== undefined ? origMat.side : THREE.FrontSide,
+          depthWrite: origMat.depthWrite !== undefined ? origMat.depthWrite : true,
+          depthTest: origMat.depthTest !== undefined ? origMat.depthTest : true,
+          vertexColors: !!origMat.vertexColors,
+          fog: origMat.fog !== undefined ? origMat.fog : true
+        };
+        if (origMat.map) params.map = origMat.map;
+        if (origMat.alphaMap) params.alphaMap = origMat.alphaMap;
+        const basic = new THREE.MeshBasicMaterial(params);
+        _ultraLowBasicMatCache.set(origMat, basic);
+        return basic;
+      };
+
+      window.applyUltraLowToObject = (root, isUltraLow) => {
+        if (!root || typeof root.traverse !== "function") return;
+        root.traverse((obj) => {
+          if (obj.isLight) {
+            if (obj.userData._origVisible === undefined) obj.userData._origVisible = obj.visible;
+            if (isUltraLow) {
+              obj.visible = false;
+              obj.castShadow = false;
+            } else {
+              obj.visible = obj.userData._origVisible;
+              if (typeof worldState !== "undefined" && obj === worldState.sunLight) {
+                obj.castShadow = state.qualityMode === "high";
+              }
+            }
+          } else if (obj.isMesh) {
+            if (obj.userData._origCastShadow === undefined) obj.userData._origCastShadow = obj.castShadow;
+            if (obj.userData._origReceiveShadow === undefined) obj.userData._origReceiveShadow = obj.receiveShadow;
+            if (isUltraLow) {
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+              if (obj.userData.isShadowDisc || obj.userData.isUltraLowHideable) {
+                obj.visible = false;
+              }
+              if (obj.material && !Array.isArray(obj.material) && !obj.material.isMeshBasicMaterial) {
+                if (!obj.userData._origMat) obj.userData._origMat = obj.material;
+                obj.material = window.getUltraLowBasicMaterial(obj.userData._origMat);
+              }
+            } else {
+              obj.castShadow = obj.userData._origCastShadow;
+              obj.receiveShadow = obj.userData._origReceiveShadow;
+              if (obj.userData.isShadowDisc || obj.userData.isUltraLowHideable) {
+                obj.visible = true;
+              }
+              if (obj.userData._origMat && obj.material !== obj.userData._origMat) {
+                obj.material = obj.userData._origMat;
+              }
+            }
+          } else if (obj.userData && obj.userData.isUltraLowHideable) {
+            obj.visible = !isUltraLow;
+          }
+        });
+      };
+
+      const QUALITY_STEPS = ["ultraLow", "veryLow", "low", "medium", "high"];
+      const QUALITY_META = {
+        ultraLow: {
+          step: 0,
+          label: "極低",
+          badgeCls: "text-xs font-black px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40",
+          desc: "極低（最爛設備專用）：關閉所有光影與陰影、無光源著色與所有特效",
+          toast: "⚡ 效能設定已切換為「極低」（已關閉所有光影與陰影）"
+        },
+        veryLow: {
+          step: 1,
+          label: "低下",
+          badgeCls: "text-xs font-black px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/40",
+          desc: "低下（電腦／手機預設）：地圖材質同「低」，關閉陰影、點光源與多餘粒子",
+          toast: "⚡ 效能設定已切換為「低下」（地圖材質同低、關閉多餘特效）"
+        },
+        low: {
+          step: 2,
+          label: "低",
+          badgeCls: "text-xs font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40",
+          desc: "低（極致順暢）：關閉陰影、點光源與風場粒子，保留基礎命中粒子",
+          toast: "⚡ 效能設定已切換為「低」（極致順暢）"
+        },
+        medium: {
+          step: 3,
+          label: "中",
+          badgeCls: "text-xs font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40",
+          desc: "中（均衡畫質）：關閉即時陰影與點光源，保留一般特效",
+          toast: "⚡ 效能設定已切換為「中」（均衡畫質）"
+        },
+        high: {
+          step: 4,
+          label: "高",
+          badgeCls: "text-xs font-black px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40",
+          desc: "高（完整畫質）：完整即時陰影、動態點光源與全粒子特效",
+          toast: "⚡ 效能設定已切換為「高」（完整特效與陰影）"
+        }
+      };
+
+      const RESOLUTION_STEPS = ["lowest", "low", "normal", "high"];
+      const RESOLUTION_META = {
+        lowest: {
+          step: 0,
+          label: "極低 (0.5x)",
+          ratio: () => 0.5,
+          badgeCls: "text-xs font-black px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40",
+          desc: "極低（0.5x）：大幅減少像素渲染量，老舊手機／內顯專用",
+          toast: "🖥️ 解析度已切換為「極低 (0.5x)」"
+        },
+        low: {
+          step: 1,
+          label: "低 (0.75x)",
+          ratio: () => 0.75,
+          badgeCls: "text-xs font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40",
+          desc: "低（0.75x）：降低渲染像素提升幀率，畫面仍維持良好辨識度",
+          toast: "🖥️ 解析度已切換為「低 (0.75x)」"
+        },
+        normal: {
+          step: 2,
+          label: "正常 (1.0x)",
+          ratio: () => 1.0,
+          badgeCls: "text-xs font-black px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40",
+          desc: "正常（電腦／手機預設）：標準 1.0x 渲染解析度，兼顧清晰度與流暢度",
+          toast: "🖥️ 解析度已切換為「正常 (1.0x)」"
+        },
+        high: {
+          step: 3,
+          label: "高畫質 (原生)",
+          ratio: () => Math.min(window.devicePixelRatio || 1, 2),
+          badgeCls: "text-xs font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40",
+          desc: "高畫質（原生最高 2x）：依螢幕 DPI 全解析度渲染，邊緣最銳利",
+          toast: "🖥️ 解析度已切換為「高畫質 (原生)」"
+        }
+      };
+
+      window.getTargetPixelRatio = () => {
+        const meta = RESOLUTION_META[state.resolutionMode] || RESOLUTION_META.normal;
+        return meta.ratio();
+      };
+
+      window.applyResolutionSetting = () => {
+        if (renderer) {
+          renderer.setPixelRatio(window.getTargetPixelRatio());
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        const meta = RESOLUTION_META[state.resolutionMode] || RESOLUTION_META.normal;
+        const badge = document.getElementById("resolution-badge");
+        const slider = document.getElementById("resolution-slider");
+        const descEl = document.getElementById("resolution-desc");
+        if (badge) {
+          badge.textContent = `目前：${meta.label}`;
+          badge.className = meta.badgeCls;
+        }
+        if (slider) slider.value = String(meta.step);
+        if (descEl) descEl.textContent = meta.desc;
+        document.querySelectorAll(".res-step-label").forEach((el) => {
+          const stepNum = Number(el.getAttribute("data-res-step"));
+          const active = stepNum === meta.step;
+          el.className = `res-step-label transition-colors py-0.5 cursor-pointer ${active ? "text-white font-black underline decoration-2 underline-offset-4" : "text-slate-400 hover:text-white"}`;
+        });
+      };
+
       window.applyPerformanceQuality = () => {
+        const isUltraLow = state.qualityMode === "ultraLow";
+        const isVeryLow = state.qualityMode === "veryLow";
         const isLow = state.qualityMode === "low";
         const isMed = state.qualityMode === "medium";
         const isHigh = state.qualityMode === "high";
         if (renderer) {
           renderer.shadowMap.enabled = isHigh;
           renderer.shadowMap.autoUpdate = isHigh;
-          renderer.setPixelRatio(isLow ? 1 : Math.min(window.devicePixelRatio, 2));
-          renderer.setSize(window.innerWidth, window.innerHeight);
+          renderer.toneMapping = isUltraLow ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = isUltraLow ? 1.0 : 1.14;
           if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
         }
-        if (worldState.windParticles) {
-          worldState.windParticles.forEach(wp => {
-            if (wp.mesh) wp.mesh.visible = isHigh;
-          });
+        window.applyResolutionSetting();
+        if (worldState.sunGroup) {
+          worldState.sunGroup.visible = !isUltraLow;
         }
+        if (worldState.windParticles) {
+          if ((isUltraLow || isVeryLow) && scene) {
+            worldState.windParticles.forEach(wp => {
+              if (wp.mesh) scene.remove(wp.mesh);
+              if (wp.mat) wp.mat.dispose();
+            });
+            worldState.windParticles = [];
+          } else {
+            worldState.windParticles.forEach(wp => {
+              if (wp.mesh) wp.mesh.visible = isHigh;
+            });
+          }
+        }
+        if (typeof scene !== "undefined" && scene) {
+          window.applyUltraLowToObject(scene, isUltraLow);
+        }
+        const meta = QUALITY_META[state.qualityMode] || QUALITY_META.veryLow;
         const badge = document.getElementById("quality-badge");
-        const highBtn = document.getElementById("quality-high-btn");
-        const medBtn = document.getElementById("quality-medium-btn");
-        const lowBtn = document.getElementById("quality-low-btn");
-        if (badge) badge.textContent = isLow ? "目前：低" : isMed ? "目前：中" : "目前：高";
-        if (highBtn) highBtn.className = `voxel-btn rounded-xl p-2.5 text-left border-2 transition-all ${isHigh ? "bg-cyan-500/20 border-cyan-400" : "bg-slate-950/60 border-slate-700 hover:border-slate-500"}`;
-        if (medBtn) medBtn.className = `voxel-btn rounded-xl p-2.5 text-left border-2 transition-all ${isMed ? "bg-amber-500/20 border-amber-400" : "bg-slate-950/60 border-slate-700 hover:border-slate-500"}`;
-        if (lowBtn) lowBtn.className = `voxel-btn rounded-xl p-2.5 text-left border-2 transition-all ${isLow ? "bg-emerald-500/20 border-emerald-400" : "bg-slate-950/60 border-slate-700 hover:border-slate-500"}`;
+        const slider = document.getElementById("quality-slider");
+        const descEl = document.getElementById("quality-desc");
+        if (badge) {
+          badge.textContent = `目前：${meta.label}`;
+          badge.className = meta.badgeCls;
+        }
+        if (slider) slider.value = String(meta.step);
+        if (descEl) descEl.textContent = meta.desc;
+        document.querySelectorAll(".quality-step-label").forEach((el) => {
+          const stepNum = Number(el.getAttribute("data-quality-step"));
+          const active = stepNum === meta.step;
+          el.className = `quality-step-label transition-colors py-0.5 cursor-pointer ${active ? "text-white font-black underline decoration-2 underline-offset-4" : "text-slate-400 hover:text-white"}`;
+        });
       };
 
       const renderSettingsUI = () => {
@@ -1932,23 +2144,43 @@
         ensureAudioReady();
         updateBgmMute();
       });
-      document.getElementById("quality-high-btn").addEventListener("click", () => {
-        state.qualityMode = "high";
-        try { localStorage.setItem("baha_quality", "high"); } catch (_) {}
+      const setQualityStep = (stepVal, notify = false) => {
+        const idx = Math.max(0, Math.min(QUALITY_STEPS.length - 1, Math.round(Number(stepVal) || 0)));
+        const mode = QUALITY_STEPS[idx] || "veryLow";
+        state.qualityMode = mode;
+        try { localStorage.setItem("baha_quality", mode); } catch (_) {}
         window.applyPerformanceQuality();
-        showToast("⚡ 效能設定已切換為「高」（完整特效與陰影）", "info");
+        if (notify) {
+          const meta = QUALITY_META[mode] || QUALITY_META.veryLow;
+          showToast(meta.toast, mode === "high" || mode === "medium" ? "info" : "success");
+        }
+      };
+      const qualitySliderEl = document.getElementById("quality-slider");
+      if (qualitySliderEl) {
+        qualitySliderEl.addEventListener("input", (e) => setQualityStep(e.target.value, false));
+        qualitySliderEl.addEventListener("change", (e) => setQualityStep(e.target.value, true));
+      }
+      document.querySelectorAll(".quality-step-label").forEach((el) => {
+        el.addEventListener("click", () => setQualityStep(el.getAttribute("data-quality-step"), true));
       });
-      document.getElementById("quality-medium-btn").addEventListener("click", () => {
-        state.qualityMode = "medium";
-        try { localStorage.setItem("baha_quality", "medium"); } catch (_) {}
-        window.applyPerformanceQuality();
-        showToast("⚡ 效能設定已切換為「中」（正常解析度＋極致流暢）", "info");
-      });
-      document.getElementById("quality-low-btn").addEventListener("click", () => {
-        state.qualityMode = "low";
-        try { localStorage.setItem("baha_quality", "low"); } catch (_) {}
-        window.applyPerformanceQuality();
-        showToast("⚡ 效能設定已切換為「低」（降解析度極致順暢）", "success");
+      const setResolutionStep = (stepVal, notify = false) => {
+        const idx = Math.max(0, Math.min(RESOLUTION_STEPS.length - 1, Math.round(Number(stepVal) || 0)));
+        const mode = RESOLUTION_STEPS[idx] || "normal";
+        state.resolutionMode = mode;
+        try { localStorage.setItem("baha_resolution", mode); } catch (_) {}
+        window.applyResolutionSetting();
+        if (notify) {
+          const meta = RESOLUTION_META[mode] || RESOLUTION_META.normal;
+          showToast(meta.toast, "info");
+        }
+      };
+      const resolutionSliderEl = document.getElementById("resolution-slider");
+      if (resolutionSliderEl) {
+        resolutionSliderEl.addEventListener("input", (e) => setResolutionStep(e.target.value, false));
+        resolutionSliderEl.addEventListener("change", (e) => setResolutionStep(e.target.value, true));
+      }
+      document.querySelectorAll(".res-step-label").forEach((el) => {
+        el.addEventListener("click", () => setResolutionStep(el.getAttribute("data-res-step"), true));
       });
 
       let chatTranslucent = true;
@@ -3360,8 +3592,17 @@
     function createVoxelBox(w, h, d, colorHex, opts = {}) {
       const mat = new THREE.MeshLambertMaterial({ color: colorHex, ...opts });
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.castShadow = true;
-      m.receiveShadow = true;
+      m.userData._origMat = mat;
+      m.userData._origCastShadow = true;
+      m.userData._origReceiveShadow = true;
+      if (state.qualityMode === "ultraLow" && window.getUltraLowBasicMaterial) {
+        m.material = window.getUltraLowBasicMaterial(mat);
+        m.castShadow = false;
+        m.receiveShadow = false;
+      } else {
+        m.castShadow = true;
+        m.receiveShadow = true;
+      }
       return m;
     }
 
@@ -3499,6 +3740,8 @@
       );
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.04;
+      shadow.userData.isShadowDisc = true;
+      if (state.qualityMode === "ultraLow") shadow.visible = false;
       root.add(shadow);
 
       const skin = 0xfcd5b5;
@@ -3698,6 +3941,8 @@
       );
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.04;
+      shadow.userData.isShadowDisc = true;
+      if (state.qualityMode === "ultraLow") shadow.visible = false;
       root.add(shadow);
 
       const skin = 0xfcd5b5;
@@ -3854,6 +4099,8 @@
       );
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.04;
+      shadow.userData.isShadowDisc = true;
+      if (state.qualityMode === "ultraLow") shadow.visible = false;
       root.add(shadow);
 
       const skin = 0xfcd5b5;
@@ -4011,6 +4258,8 @@
       );
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.04;
+      shadow.userData.isShadowDisc = true;
+      if (state.qualityMode === "ultraLow") shadow.visible = false;
       root.add(shadow);
 
       const warnRing = new THREE.Mesh(
@@ -4408,6 +4657,7 @@
       namePlane.position.y = hpBg.position.y + (isBoss ? 0.52 : 0.34);
       group.add(namePlane);
 
+      if (state.qualityMode === "ultraLow" && window.applyUltraLowToObject) window.applyUltraLowToObject(group, true);
       return { group, body, hpBg, hpFill, namePlane, legL, legR, armL, armR, wingL, wingR };
     }
 
@@ -4568,6 +4818,7 @@
     }
 
     function spawnHitSparks(x, y, z, colorHex = 0xef4444, count = 6) {
+      if (state.qualityMode === "ultraLow" || state.qualityMode === "veryLow") return;
       const isHigh = state.qualityMode === "high";
       const maxSparks = isHigh ? 64 : state.qualityMode === "medium" ? 18 : 10;
       if (worldState.sparks.length >= maxSparks) return;
@@ -4607,6 +4858,7 @@
     }
 
     function spawnSkillShockwave(x, y, z, colorHex = 0x38bdf8) {
+      if (state.qualityMode === "ultraLow" || state.qualityMode === "veryLow") return;
       const maxSw = state.qualityMode === "high" ? 18 : 6;
       if (worldState.shockwaves.length >= maxSw) return;
       const grp = new THREE.Group();
@@ -4623,6 +4875,7 @@
     }
 
     function spawnAirStepEffect(x, y, z) {
+      if (state.qualityMode === "ultraLow" || state.qualityMode === "veryLow") return;
       if (worldState.shockwaves.length < 14) {
         const grp = new THREE.Group();
         const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
@@ -4681,17 +4934,22 @@
 
       const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
       const glowMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.55 });
+      const isUltraLowBolt = state.qualityMode === "ultraLow";
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1];
         const dist = a.distanceTo(b) || 0.1;
         const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
         const core = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, dist), coreMat);
-        const glow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, dist), glowMat);
         core.position.copy(mid);
-        glow.position.copy(mid);
         core.lookAt(b);
-        glow.lookAt(b);
-        grp.add(core, glow);
+        if (isUltraLowBolt) {
+          grp.add(core);
+        } else {
+          const glow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, dist), glowMat);
+          glow.position.copy(mid);
+          glow.lookAt(b);
+          grp.add(core, glow);
+        }
       }
       let hasLight = false;
       if (state.qualityMode === "high" && worldState.activeVfxLights < 6) {
@@ -4741,6 +4999,7 @@
         worldState.activeVfxLights++;
         hasLight = true;
       }
+      if (state.qualityMode === "ultraLow" && window.applyUltraLowToObject) window.applyUltraLowToObject(rock, true);
       rock.position.set(tx, gy + 18, tz);
       scene.add(rock);
 
@@ -4919,6 +5178,7 @@
           tuftInst.setMatrixAt(i, dummy.matrix);
         });
         tuftInst.instanceMatrix.needsUpdate = true;
+        tuftInst.userData.isUltraLowHideable = true;
         worldGroup.add(tuftInst);
       }
 
@@ -4943,6 +5203,8 @@
         flStems.instanceMatrix.needsUpdate = true;
         flTops.instanceMatrix.needsUpdate = true;
         if (flTops.instanceColor) flTops.instanceColor.needsUpdate = true;
+        flStems.userData.isUltraLowHideable = true;
+        flTops.userData.isUltraLowHideable = true;
         worldGroup.add(flStems, flTops);
       }
 
@@ -5042,6 +5304,7 @@
         b2.position.set(1.2, 1.2, 0);
         cg.add(b1, b2);
         cg.position.set((rand() - 0.5) * (WORLD_SIZE + 20), 24 + rand() * 7, (rand() - 0.5) * (WORLD_SIZE + 20));
+        cg.userData.isUltraLowHideable = true;
         worldGroup.add(cg);
       }
 
@@ -5367,26 +5630,30 @@
       worldState.obstacles.push({ x: xbX, z: xbZ, y: xbY, hx: 0.65, hz: 0.55, h: 1.5, r: 0.75, noVisual: true });
 
       worldState.player.y = getTerrainHeight(worldState.player.x, worldState.player.z);
+      if (state.qualityMode === "ultraLow" && window.applyUltraLowToObject) window.applyUltraLowToObject(worldGroup, true);
     }
 
     function initWorldScene() {
       const canvas = document.getElementById("game-canvas");
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      const isUltraLowInit = state.qualityMode === "ultraLow";
+      const isVeryLowInit = state.qualityMode === "veryLow";
       const isLowInit = state.qualityMode === "low";
       const isHighInit = state.qualityMode === "high";
-      renderer.setPixelRatio(isLowInit ? 1 : Math.min(window.devicePixelRatio, 2));
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: !isUltraLowInit && !isVeryLowInit, powerPreference: (isUltraLowInit || isVeryLowInit) ? "low-power" : "high-performance" });
+      renderer.setPixelRatio(window.getTargetPixelRatio ? window.getTargetPixelRatio() : 1);
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.shadowMap.enabled = isHighInit;
       renderer.shadowMap.autoUpdate = isHighInit;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.14;
+      renderer.toneMapping = isUltraLowInit ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = isUltraLowInit ? 1.0 : 1.14;
 
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 500);
 
       const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x4d7c0f, 0.88);
       scene.add(hemi);
+      worldState.hemiLight = hemi;
 
       const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.18);
       sunLight.position.set(24, 42, 20);
@@ -5421,6 +5688,7 @@
       const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.38);
       fillLight.position.set(-24, 18, -22);
       scene.add(fillLight);
+      worldState.fillLight = fillLight;
 
       worldState.zoneRing = new THREE.Mesh(
         new THREE.RingGeometry(0.985, 1.0, 64),
@@ -5450,6 +5718,7 @@
       rebuildWorldEnvironment();
       rebuildPlayerCharacter();
       startLobbySummonAnimation();
+      if (window.applyPerformanceQuality) window.applyPerformanceQuality();
 
       if (!loopStarted) {
         loopStarted = true;
@@ -5481,6 +5750,8 @@
 
       const pcLight = new THREE.PointLight(0x38bdf8, 0, 14);
       pcLight.position.set(-0.22, pcY + 1.9, 0.25);
+      pcLight.userData._origVisible = true;
+      if (state.qualityMode === "ultraLow") pcLight.visible = false;
       scene.add(pcLight);
 
       const pillarGrp = new THREE.Group();
@@ -7310,6 +7581,7 @@
         hasLight = true;
       }
 
+      if (state.qualityMode === "ultraLow" && window.applyUltraLowToObject) window.applyUltraLowToObject(grp, true);
       grp.position.set(x, y + 0.9, z);
       scene.add(grp);
       worldState.projectiles.push({
@@ -7408,6 +7680,7 @@
       glowRing.rotation.x = -Math.PI / 2;
       glowRing.position.y = 0.06;
       grp.add(wood, band, latch, glowRing);
+      if (state.qualityMode === "ultraLow" && window.applyUltraLowToObject) window.applyUltraLowToObject(grp, true);
       grp.position.set(x, y, z);
       scene.add(grp);
       worldState.chests.push({ x, y, z, mesh: grp, anim: 0, rewardMult });
@@ -8100,7 +8373,7 @@
           if (wf.glowMat) { wf.glowMat.opacity = 0.30; }
 
           const dWf = Math.hypot(p.x - wf.x, p.z - wf.z);
-          if (dWf < 42 && worldState.windParticles.length < 160) {
+          if (state.qualityMode === "high" && dWf < 42 && worldState.windParticles.length < 160) {
             wf.particleTimer = (wf.particleTimer || 0) - dt;
             if (wf.particleTimer <= 0) {
               wf.particleTimer = 0.16 + Math.random() * 0.16;
