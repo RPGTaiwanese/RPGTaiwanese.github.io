@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>線上遊戲-場外倖存者｜公告系統管理器</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #0f172a 0%, #020617 65%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .voxel-card {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 10px 30px rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(10px);
+    }
+    .voxel-btn {
+      transition: transform 0.12s ease, filter 0.15s ease, background-color 0.15s ease;
+    }
+    .voxel-btn:active {
+      transform: translateY(1px);
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="delete-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="voxel-card rounded-2xl p-6 max-w-md w-full border-2 border-rose-500/60 flex flex-col gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 text-xl font-black">!</div>
+        <div>
+          <h3 class="text-lg font-black text-white">確認刪除公告</h3>
+          <p class="text-xs text-slate-400">刪除後玩家端公告視窗將即時移除此公告</p>
+        </div>
+      </div>
+      <div id="delete-modal-target" class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-sm text-slate-200"></div>
+      <div class="flex justify-end gap-2.5 pt-1">
+        <button id="cancel-delete-btn" type="button" class="voxel-btn px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold">取消</button>
+        <button id="confirm-delete-btn" type="button" class="voxel-btn px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-black">確定刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="border-b border-slate-800/80 bg-slate-950/75 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-slate-950 font-black text-lg shadow-lg shadow-cyan-500/20">📢</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-black text-white tracking-tight">場外倖存者｜公告系統管理器</h1>
+          <p class="text-xs text-slate-400">Firebase Realtime Database 即時公告控制台</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <span id="db-status-badge" class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="db-status-text">連線中...</span>
+        </span>
+
+        <button id="google-login-btn" type="button" class="voxel-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-black text-xs sm:text-sm shadow">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/>
+          </svg>
+          <span>使用 Google 帳號登入</span>
+        </button>
+
+        <div id="user-badge" class="hidden items-center gap-2.5 bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5">
+          <img id="user-avatar" src="" alt="" class="w-7 h-7 rounded-full border border-cyan-400/50 hidden object-cover" />
+          <div class="text-left leading-tight">
+            <div id="user-name" class="text-xs font-black text-white max-w-[140px] truncate"></div>
+            <div id="user-email" class="text-[11px] text-slate-400 max-w-[160px] truncate"></div>
+          </div>
+          <button id="logout-btn" type="button" class="voxel-btn text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white">登出</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
+
+    <section id="auth-gate-banner" class="voxel-card rounded-2xl p-6 border border-cyan-400/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div class="flex flex-col gap-1">
+        <h2 class="text-base sm:text-lg font-black text-cyan-300">🔐 請先登入管理員 Google 帳號</h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          登入後即可新增、編輯、置頂與刪除遊戲公告，玩家在遊戲標題列點擊「📢 公告」即可即時看到最新內容。
+        </p>
+      </div>
+      <button id="gate-login-btn" type="button" class="voxel-btn shrink-0 px-5 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-sm shadow-lg shadow-cyan-500/20">
+        立即登入 Google
+      </button>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left: Add / Edit Form -->
+      <div class="lg:col-span-5 voxel-card rounded-2xl p-5 flex flex-col gap-4 border border-cyan-400/30">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h2 id="form-heading" class="text-base font-black text-cyan-300">➕ 新增公告</h2>
+          <button id="reset-form-btn" type="button" class="hidden voxel-btn text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">取消編輯</button>
+        </div>
+
+        <form id="ann-form" class="flex flex-col gap-3.5">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="ann-id-input" class="text-xs font-bold text-slate-300">公告 ID <span class="text-rose-400">*</span></label>
+              <button id="gen-id-btn" type="button" class="text-[11px] font-bold text-cyan-400 hover:text-cyan-300">自動產生 ID</button>
+            </div>
+            <input id="ann-id-input" type="text" required placeholder="例如：ann_launch 或 ann_1" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder-slate-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="ann-tag-select" class="block text-xs font-bold text-slate-300 mb-1">分類標籤</label>
+              <select id="ann-tag-select" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3 py-2.5 text-sm text-white">
+                <option value="公告">📢 公告</option>
+                <option value="更新">✨ 更新</option>
+                <option value="活動">🎉 活動</option>
+                <option value="重要">🚨 重要</option>
+                <option value="維護">🛠️ 維護</option>
+              </select>
+            </div>
+            <div>
+              <label for="ann-order-input" class="block text-xs font-bold text-slate-300 mb-1">顯示排序</label>
+              <input id="ann-order-input" type="number" min="1" step="1" value="1" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+            </div>
+          </div>
+
+          <div>
+            <label for="ann-title-input" class="block text-xs font-bold text-slate-300 mb-1">公告標題 <span class="text-rose-400">*</span></label>
+            <input id="ann-title-input" type="text" required placeholder="例如：📢 遊戲開服公告" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder-slate-500" />
+          </div>
+
+          <div>
+            <label for="ann-content-input" class="block text-xs font-bold text-slate-300 mb-1">公告內容 <span class="text-rose-400">*</span></label>
+            <textarea id="ann-content-input" rows="6" required placeholder="輸入完整公告內容（支援換行）..." class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder-slate-500 leading-relaxed"></textarea>
+          </div>
+
+          <label class="flex items-center gap-2.5 bg-slate-950/60 border border-slate-800 rounded-xl p-3 cursor-pointer select-none">
+            <input id="ann-pinned-input" type="checkbox" class="w-4 h-4 accent-amber-400 rounded" />
+            <span class="text-xs text-slate-200 font-bold">📌 置頂此公告（優先顯示在最上方）</span>
+          </label>
+
+          <button id="save-ann-btn" type="submit" class="voxel-btn w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-black text-sm shadow-lg shadow-cyan-500/20 disabled:opacity-40 disabled:cursor-not-allowed">
+            發布公告到 Firebase
+          </button>
+        </form>
+      </div>
+
+      <!-- Right: Live Announcements List -->
+      <div class="lg:col-span-7 voxel-card rounded-2xl p-5 flex flex-col gap-4 border border-slate-700/80">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-black text-white">📜 目前線上公告列表</h2>
+            <span id="ann-total-badge" class="text-xs font-mono font-black px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">0 則</span>
+          </div>
+          <input id="search-input" type="search" placeholder="搜尋公告標題或內容..." class="w-full sm:w-60 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3 py-1.5 text-xs text-white placeholder-slate-500" />
+        </div>
+
+        <div id="ann-list-empty" class="hidden text-center py-12 px-4 border border-dashed border-slate-800 rounded-2xl">
+          <div class="text-3xl mb-2">📭</div>
+          <div class="text-sm font-bold text-slate-300">目前資料庫中還沒有任何公告</div>
+          <p class="text-xs text-slate-500 mt-1">請先登入 Google 帳號，再從左側表單新增公告。</p>
+        </div>
+
+        <div id="ann-list" class="flex flex-col gap-3 max-h-[650px] overflow-y-auto scrollbar-thin pr-1"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      remove,
+      onValue,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCDRIrvNX4_SrSSoe6uEkkcVcfU2RT-FvE",
+      authDomain: "outside-the-venue-card.firebaseapp.com",
+      databaseURL: "https://outside-the-venue-card-default-rtdb.firebaseio.com",
+      projectId: "outside-the-venue-card",
+      storageBucket: "outside-the-venue-card.firebasestorage.app",
+      messagingSenderId: "1099496771710",
+      appId: "1:1099496771710:web:0229c7094f5be34085082f",
+      measurementId: "G-3RDYEJYXR6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    let currentUser = null;
+    let announcementsMap = {};
+    let editingId = null;
+    let pendingDeleteId = null;
+
+    const googleLoginBtn = document.getElementById("google-login-btn");
+    const gateLoginBtn = document.getElementById("gate-login-btn");
+    const logoutBtn = document.getElementById("logout-btn");
+    const authGateBanner = document.getElementById("auth-gate-banner");
+    const userBadge = document.getElementById("user-badge");
+    const userAvatar = document.getElementById("user-avatar");
+    const userName = document.getElementById("user-name");
+    const userEmail = document.getElementById("user-email");
+
+    const dbStatusDot = document.getElementById("db-status-dot");
+    const dbStatusText = document.getElementById("db-status-text");
+
+    const annForm = document.getElementById("ann-form");
+    const formHeading = document.getElementById("form-heading");
+    const resetFormBtn = document.getElementById("reset-form-btn");
+    const genIdBtn = document.getElementById("gen-id-btn");
+    const annIdInput = document.getElementById("ann-id-input");
+    const annTagSelect = document.getElementById("ann-tag-select");
+    const annOrderInput = document.getElementById("ann-order-input");
+    const annTitleInput = document.getElementById("ann-title-input");
+    const annContentInput = document.getElementById("ann-content-input");
+    const annPinnedInput = document.getElementById("ann-pinned-input");
+    const saveAnnBtn = document.getElementById("save-ann-btn");
+
+    const searchInput = document.getElementById("search-input");
+    const annListEl = document.getElementById("ann-list");
+    const annListEmptyEl = document.getElementById("ann-list-empty");
+    const annTotalBadge = document.getElementById("ann-total-badge");
+
+    const deleteModal = document.getElementById("delete-modal");
+    const deleteModalTarget = document.getElementById("delete-modal-target");
+    const cancelDeleteBtn = document.getElementById("cancel-delete-btn");
+    const confirmDeleteBtn = document.getElementById("confirm-delete-btn");
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-emerald-950/95 border-emerald-400/70 text-emerald-200",
+        error: "bg-rose-950/95 border-rose-400/70 text-rose-200",
+        info: "bg-slate-900/95 border-cyan-400/70 text-cyan-200"
+      };
+      toast.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs sm:text-sm font-bold shadow-xl transition-all duration-200 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 220);
+      }, 3600);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function setDbStatus(online, label) {
+      dbStatusDot.className = `w-2 h-2 rounded-full ${online ? "bg-emerald-400" : "bg-rose-400"}`;
+      dbStatusText.textContent = label;
+    }
+
+    async function handleGoogleLogin() {
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await signInWithPopup(auth, provider);
+        showToast("Google 帳號登入成功！", "success");
+      } catch (err) {
+        if (err?.code === "auth/popup-closed-by-user") {
+          showToast("已取消 Google 登入", "info");
+        } else {
+          showToast(`登入失敗：${err?.message || "請檢查網域或彈窗設定"}`, "error");
+        }
+      }
+    }
+
+    async function handleLogout() {
+      try {
+        await signOut(auth);
+        showToast("已登出 Google 帳號", "info");
+      } catch (err) {
+        showToast(`登出失敗：${err?.message || "未知錯誤"}`, "error");
+      }
+    }
+
+    googleLoginBtn.addEventListener("click", handleGoogleLogin);
+    gateLoginBtn.addEventListener("click", handleGoogleLogin);
+    logoutBtn.addEventListener("click", handleLogout);
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user && !user.isAnonymous ? user : null;
+      if (currentUser) {
+        googleLoginBtn.classList.add("hidden");
+        authGateBanner.classList.add("hidden");
+        userBadge.classList.remove("hidden");
+        userBadge.classList.add("flex");
+        userName.textContent = currentUser.displayName || "管理員";
+        userEmail.textContent = currentUser.email || currentUser.uid;
+        if (currentUser.photoURL) {
+          userAvatar.src = currentUser.photoURL;
+          userAvatar.classList.remove("hidden");
+        } else {
+          userAvatar.classList.add("hidden");
+        }
+        saveAnnBtn.disabled = false;
+      } else {
+        googleLoginBtn.classList.remove("hidden");
+        authGateBanner.classList.remove("hidden");
+        userBadge.classList.add("hidden");
+        userBadge.classList.remove("flex");
+        saveAnnBtn.disabled = true;
+      }
+      renderAnnouncementsList();
+    });
+
+    function getSortedAnnouncements() {
+      return Object.entries(announcementsMap)
+        .filter(([, v]) => v && typeof v === "object")
+        .map(([key, val]) => ({
+          id: String(val.id || key),
+          title: String(val.title || ""),
+          content: String(val.content || ""),
+          tag: String(val.tag || "公告"),
+          pinned: Boolean(val.pinned),
+          order: Number.isFinite(Number(val.order)) ? Number(val.order) : 999,
+          createdAt: Number(val.createdAt || 0),
+          updatedAt: Number(val.updatedAt || 0)
+        }))
+        .sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          if (a.order !== b.order) return a.order - b.order;
+          return (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt);
+        });
+    }
+
+    function resetForm() {
+      editingId = null;
+      formHeading.textContent = "➕ 新增公告";
+      resetFormBtn.classList.add("hidden");
+      annIdInput.disabled = false;
+      genIdBtn.classList.remove("hidden");
+      annForm.reset();
+      annOrderInput.value = String(getSortedAnnouncements().length + 1);
+      saveAnnBtn.textContent = "發布公告到 Firebase";
+    }
+
+    function startEdit(item) {
+      editingId = item.id;
+      formHeading.textContent = `✏️ 編輯公告：${item.id}`;
+      resetFormBtn.classList.remove("hidden");
+      annIdInput.value = item.id;
+      annIdInput.disabled = true;
+      genIdBtn.classList.add("hidden");
+      annTagSelect.value = item.tag || "公告";
+      annOrderInput.value = String(item.order);
+      annTitleInput.value = item.title;
+      annContentInput.value = item.content;
+      annPinnedInput.checked = Boolean(item.pinned);
+      saveAnnBtn.textContent = "更新公告內容";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    resetFormBtn.addEventListener("click", resetForm);
+
+    genIdBtn.addEventListener("click", () => {
+      let idx = Object.keys(announcementsMap).length + 1;
+      while (announcementsMap[`ann_${idx}`]) idx++;
+      annIdInput.value = `ann_${idx}`;
+    });
+
+    function openDeleteModal(item) {
+      if (!currentUser) {
+        showToast("請先登入 Google 帳號才能刪除公告", "error");
+        return;
+      }
+      pendingDeleteId = item.id;
+      deleteModalTarget.innerHTML = `
+        <div class="font-black text-cyan-300">[${escapeHtml(item.id)}] ${escapeHtml(item.title)}</div>
+        <div class="text-xs text-slate-400 mt-1 line-clamp-2">${escapeHtml(item.content)}</div>
+      `;
+      deleteModal.classList.remove("hidden");
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      deleteModal.classList.add("hidden");
+    }
+
+    cancelDeleteBtn.addEventListener("click", closeDeleteModal);
+    deleteModal.addEventListener("click", (e) => {
+      if (e.target === deleteModal) closeDeleteModal();
+    });
+
+    confirmDeleteBtn.addEventListener("click", async () => {
+      if (!pendingDeleteId) return;
+      const targetId = pendingDeleteId;
+      confirmDeleteBtn.disabled = true;
+      try {
+        await remove(ref(db, `announcements/${targetId}`));
+        if (editingId === targetId) resetForm();
+        showToast(`已刪除公告「${targetId}」`, "success");
+        closeDeleteModal();
+      } catch (err) {
+        const msg = err?.code === "PERMISSION_DENIED"
+          ? "權限不足：請確認你的 Google 信箱已加入 Firebase 規則的 announcements 寫入權限"
+          : (err?.message || "刪除失敗");
+        showToast(msg, "error");
+      } finally {
+        confirmDeleteBtn.disabled = false;
+      }
+    });
+
+    function renderAnnouncementsList() {
+      const list = getSortedAnnouncements();
+      annTotalBadge.textContent = `${list.length} 則`;
+
+      const kw = searchInput.value.trim().toLowerCase();
+      const filtered = kw
+        ? list.filter(item =>
+            item.id.toLowerCase().includes(kw) ||
+            item.title.toLowerCase().includes(kw) ||
+            item.content.toLowerCase().includes(kw)
+          )
+        : list;
+
+      annListEl.innerHTML = "";
+      if (filtered.length === 0) {
+        annListEmptyEl.classList.remove("hidden");
+        return;
+      }
+      annListEmptyEl.classList.add("hidden");
+
+      filtered.forEach(item => {
+        const card = document.createElement("div");
+        card.className = `rounded-xl bg-slate-950/75 border ${item.pinned ? "border-amber-400/50" : "border-slate-800 hover:border-cyan-500/40"} p-4 flex flex-col gap-2.5 transition-colors`;
+        const ts = Number(item.updatedAt || item.createdAt || 0);
+        const timeStr = ts > 0 ? new Date(ts).toLocaleString("zh-TW", { hour12: false }) : "";
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-mono font-black px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${escapeHtml(item.id)}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">排序 #${item.order}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">${escapeHtml(item.tag)}</span>
+              ${item.pinned ? `<span class="text-[11px] font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">📌 置頂</span>` : ""}
+            </div>
+            ${timeStr ? `<span class="text-[11px] font-mono text-slate-400">${escapeHtml(timeStr)}</span>` : ""}
+          </div>
+          <div class="text-sm sm:text-base font-black text-white">${escapeHtml(item.title)}</div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.content)}</p>
+          <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-800/80">
+            <button type="button" data-action="edit" class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-cyan-300 text-xs font-bold">編輯</button>
+            <button type="button" data-action="delete" class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold">刪除</button>
+          </div>
+        `;
+        card.querySelector('[data-action="edit"]').addEventListener("click", () => startEdit(item));
+        card.querySelector('[data-action="delete"]').addEventListener("click", () => openDeleteModal(item));
+        annListEl.appendChild(card);
+      });
+    }
+
+    searchInput.addEventListener("input", renderAnnouncementsList);
+
+    annForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUser) {
+        showToast("請先登入 Google 帳號", "error");
+        return;
+      }
+      const rawId = (editingId || annIdInput.value).trim();
+      if (!rawId) {
+        showToast("請輸入公告 ID", "error");
+        return;
+      }
+      if (/[.$#\[\]\/]/.test(rawId)) {
+        showToast("公告 ID 不可包含 . $ # [ ] / 等字元", "error");
+        return;
+      }
+      const title = annTitleInput.value.trim();
+      const content = annContentInput.value.trim();
+      const tag = annTagSelect.value || "公告";
+      const order = Math.max(1, Math.floor(Number(annOrderInput.value) || 1));
+      const pinned = Boolean(annPinnedInput.checked);
+
+      if (!title || !content) {
+        showToast("請填寫公告標題與內容", "error");
+        return;
+      }
+
+      saveAnnBtn.disabled = true;
+      try {
+        const existingCreatedAt = announcementsMap[rawId]?.createdAt || serverTimestamp();
+        await set(ref(db, `announcements/${rawId}`), {
+          id: rawId,
+          title,
+          content,
+          tag,
+          order,
+          pinned,
+          createdAt: existingCreatedAt,
+          updatedAt: serverTimestamp(),
+          updatedBy: currentUser.email || currentUser.uid
+        });
+        showToast(editingId ? `已更新公告「${rawId}」` : `已發布公告「${rawId}」`, "success");
+        resetForm();
+      } catch (err) {
+        const msg = err?.code === "PERMISSION_DENIED"
+          ? "權限不足：請確認你的 Google 信箱已加入 Firebase 規則的 announcements 寫入權限"
+          : (err?.message || "儲存失敗");
+        showToast(msg, "error");
+      } finally {
+        saveAnnBtn.disabled = !currentUser;
+      }
+    });
+
+    onValue(
+      ref(db, "announcements"),
+      (snap) => {
+        announcementsMap = snap.val() || {};
+        setDbStatus(true, "Firebase 已連線");
+        renderAnnouncementsList();
+        if (!editingId) {
+          annOrderInput.value = String(getSortedAnnouncements().length + 1);
+        }
+      },
+      (err) => {
+        setDbStatus(false, "讀取失敗");
+        showToast(`讀取公告失敗：${err?.message || "請檢查資料庫規則"}`, "error");
+      }
+    );
+  </script>
+</body>
+</html>
