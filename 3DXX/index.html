@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>線上遊戲-場外倖存者｜任務管理器</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #0f172a 0%, #020617 65%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .voxel-card {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 10px 30px rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(10px);
+    }
+    .voxel-btn {
+      transition: transform 0.12s ease, filter 0.15s ease, background-color 0.15s ease;
+    }
+    .voxel-btn:active {
+      transform: translateY(1px);
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="delete-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="voxel-card rounded-2xl p-6 max-w-md w-full border-2 border-rose-500/60 flex flex-col gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 text-xl font-black">!</div>
+        <div>
+          <h3 class="text-lg font-black text-white">確認刪除任務</h3>
+          <p class="text-xs text-slate-400">此操作會立即從 Firebase 資料庫移除該任務</p>
+        </div>
+      </div>
+      <div id="delete-modal-target" class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-sm text-slate-200"></div>
+      <div class="flex justify-end gap-2.5 pt-1">
+        <button id="cancel-delete-btn" type="button" class="voxel-btn px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold">取消</button>
+        <button id="confirm-delete-btn" type="button" class="voxel-btn px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-black">確定刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="border-b border-slate-800/80 bg-slate-950/75 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 font-black text-lg shadow-lg shadow-amber-500/20">📜</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-black text-white tracking-tight">場外倖存者｜任務管理器</h1>
+          <p class="text-xs text-slate-400">Firebase Realtime Database 即時任務控制台</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <span id="db-status-badge" class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="db-status-text">連線中...</span>
+        </span>
+
+        <!-- Auth Controls -->
+        <button id="google-login-btn" type="button" class="voxel-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-black text-xs sm:text-sm shadow">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/>
+          </svg>
+          <span>使用 Google 帳號登入</span>
+        </button>
+
+        <div id="user-badge" class="hidden items-center gap-2.5 bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5">
+          <img id="user-avatar" src="" alt="" class="w-7 h-7 rounded-full border border-cyan-400/50 hidden object-cover" />
+          <div class="text-left leading-tight">
+            <div id="user-name" class="text-xs font-black text-white max-w-[140px] truncate"></div>
+            <div id="user-email" class="text-[11px] text-slate-400 max-w-[160px] truncate"></div>
+          </div>
+          <button id="copy-uid-btn" type="button" title="複製管理員 UID（用於設定 Firebase 規則）" class="voxel-btn text-[11px] font-bold px-2 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30">複製 UID</button>
+          <button id="logout-btn" type="button" class="voxel-btn text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white">登出</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
+
+    <!-- Login Prompt Banner (shown when signed out) -->
+    <section id="auth-gate-banner" class="voxel-card rounded-2xl p-6 border border-amber-400/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div class="flex flex-col gap-1">
+        <h2 class="text-base sm:text-lg font-black text-amber-300">🔐 請先登入 Google 帳號以管理任務</h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          登入後即可新增、編輯與刪除遊戲任務，並設定各任務的說明與獎勵積分。若遇到權限不足，請點擊右上角「複製 UID」並填入 Firebase Realtime Database 規則中。
+        </p>
+      </div>
+      <button id="gate-login-btn" type="button" class="voxel-btn shrink-0 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm shadow-lg shadow-amber-500/20">
+        立即登入 Google
+      </button>
+    </section>
+
+    <!-- Stats Row -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="voxel-card rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-bold text-slate-400">資料庫任務總數</div>
+          <div id="stat-total-quests" class="text-2xl font-black text-white mt-0.5">0</div>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300 font-black">📋</div>
+      </div>
+      <div class="voxel-card rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-bold text-slate-400">可獲得總獎勵積分</div>
+          <div id="stat-total-points" class="text-2xl font-black text-amber-300 mt-0.5">0</div>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 font-black">🏆</div>
+      </div>
+      <div class="voxel-card rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <div class="text-xs font-bold text-slate-400">自動解鎖任務數</div>
+          <div id="stat-auto-quests" class="text-2xl font-black text-emerald-300 mt-0.5">0</div>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 font-black">⚡</div>
+      </div>
+    </section>
+
+    <!-- Workspace Grid: Form + List -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left: Add / Edit Quest Form -->
+      <div class="lg:col-span-5 voxel-card rounded-2xl p-5 flex flex-col gap-4 border border-cyan-400/30">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h2 id="form-heading" class="text-base font-black text-cyan-300">➕ 新增任務</h2>
+          <button id="reset-form-btn" type="button" class="hidden voxel-btn text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">取消編輯</button>
+        </div>
+
+        <form id="quest-form" class="flex flex-col gap-3.5">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="quest-id-input" class="text-xs font-bold text-slate-300">任務 ID <span class="text-rose-400">*</span></label>
+              <button id="gen-id-btn" type="button" class="text-[11px] font-bold text-cyan-400 hover:text-cyan-300">自動產生 ID</button>
+            </div>
+            <input id="quest-id-input" type="text" required placeholder="例如：q1、q2、q3 或 quest_boss" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder-slate-500" />
+            <p class="text-[11px] text-slate-400 mt-1">不可包含 <code class="text-slate-300">. $ # [ ] /</code>。若要對應遊戲內既有劇情，請使用 <code class="text-amber-300">q1</code>、<code class="text-amber-300">q2</code>、<code class="text-amber-300">q3</code>。</p>
+          </div>
+
+          <div>
+            <label for="quest-title-input" class="block text-xs font-bold text-slate-300 mb-1">任務名稱 <span class="text-rose-400">*</span></label>
+            <input id="quest-title-input" type="text" required placeholder="例如：任務(一)進入名為巴哈姆特的異世界" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder-slate-500" />
+          </div>
+
+          <div>
+            <label for="quest-desc-input" class="block text-xs font-bold text-slate-300 mb-1">任務說明 <span class="text-rose-400">*</span></label>
+            <textarea id="quest-desc-input" rows="4" required placeholder="輸入任務目標、提示與完成條件說明..." class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3.5 py-2.5 text-sm text-white placeholder-slate-500 leading-relaxed"></textarea>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="quest-reward-input" class="block text-xs font-bold text-slate-300 mb-1">任務獎勵積分 <span class="text-rose-400">*</span></label>
+              <input id="quest-reward-input" type="number" min="0" step="1" required value="0" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-3.5 py-2.5 text-sm font-bold text-amber-300" />
+            </div>
+            <div>
+              <label for="quest-order-input" class="block text-xs font-bold text-slate-300 mb-1">顯示排序</label>
+              <input id="quest-order-input" type="number" min="1" step="1" value="1" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+            </div>
+          </div>
+
+          <label class="flex items-start gap-2.5 bg-slate-950/60 border border-slate-800 rounded-xl p-3 cursor-pointer select-none">
+            <input id="quest-autounlock-input" type="checkbox" class="mt-0.5 w-4 h-4 accent-cyan-400 rounded" />
+            <span class="text-xs text-slate-300 leading-relaxed">
+              <strong class="text-white block">自動解鎖並顯示給所有玩家</strong>
+              若為新建立的自訂任務可勾選此項；若是 <code class="text-amber-300">q1</code>～<code class="text-amber-300">q3</code> 由龍娘 NPC / 教學觸發接取，請維持不勾選。
+            </span>
+          </label>
+
+          <button id="save-quest-btn" type="submit" class="voxel-btn w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-black text-sm shadow-lg shadow-cyan-500/20 disabled:opacity-40 disabled:cursor-not-allowed">
+            儲存任務到 Firebase
+          </button>
+        </form>
+      </div>
+
+      <!-- Right: Live Quest List -->
+      <div class="lg:col-span-7 voxel-card rounded-2xl p-5 flex flex-col gap-4 border border-slate-700/80">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <h2 class="text-base font-black text-white">📚 目前資料庫任務列表</h2>
+          <input id="search-input" type="search" placeholder="搜尋任務 ID、名稱或說明..." class="w-full sm:w-64 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3 py-1.5 text-xs text-white placeholder-slate-500" />
+        </div>
+
+        <div id="quest-list-empty" class="hidden text-center py-12 px-4 border border-dashed border-slate-800 rounded-2xl">
+          <div class="text-3xl mb-2">📭</div>
+          <div class="text-sm font-bold text-slate-300">目前資料庫中還沒有任何任務</div>
+          <p class="text-xs text-slate-500 mt-1">請先登入 Google 帳號，再從左側表單新增任務。</p>
+        </div>
+
+        <div id="quest-list" class="flex flex-col gap-3 max-h-[640px] overflow-y-auto scrollbar-thin pr-1"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      remove,
+      onValue,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCDRIrvNX4_SrSSoe6uEkkcVcfU2RT-FvE",
+      authDomain: "outside-the-venue-card.firebaseapp.com",
+      databaseURL: "https://outside-the-venue-card-default-rtdb.firebaseio.com",
+      projectId: "outside-the-venue-card",
+      storageBucket: "outside-the-venue-card.firebasestorage.app",
+      messagingSenderId: "1099496771710",
+      appId: "1:1099496771710:web:0229c7094f5be34085082f",
+      measurementId: "G-3RDYEJYXR6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    // State
+    let currentUser = null;
+    let questsMap = {};
+    let editingQuestId = null;
+    let pendingDeleteId = null;
+
+    // DOM Elements
+    const googleLoginBtn = document.getElementById("google-login-btn");
+    const gateLoginBtn = document.getElementById("gate-login-btn");
+    const logoutBtn = document.getElementById("logout-btn");
+    const copyUidBtn = document.getElementById("copy-uid-btn");
+    const authGateBanner = document.getElementById("auth-gate-banner");
+    const userBadge = document.getElementById("user-badge");
+    const userAvatar = document.getElementById("user-avatar");
+    const userName = document.getElementById("user-name");
+    const userEmail = document.getElementById("user-email");
+
+    const dbStatusDot = document.getElementById("db-status-dot");
+    const dbStatusText = document.getElementById("db-status-text");
+
+    const statTotalQuests = document.getElementById("stat-total-quests");
+    const statTotalPoints = document.getElementById("stat-total-points");
+    const statAutoQuests = document.getElementById("stat-auto-quests");
+
+    const questForm = document.getElementById("quest-form");
+    const formHeading = document.getElementById("form-heading");
+    const resetFormBtn = document.getElementById("reset-form-btn");
+    const genIdBtn = document.getElementById("gen-id-btn");
+    const questIdInput = document.getElementById("quest-id-input");
+    const questTitleInput = document.getElementById("quest-title-input");
+    const questDescInput = document.getElementById("quest-desc-input");
+    const questRewardInput = document.getElementById("quest-reward-input");
+    const questOrderInput = document.getElementById("quest-order-input");
+    const questAutoUnlockInput = document.getElementById("quest-autounlock-input");
+    const saveQuestBtn = document.getElementById("save-quest-btn");
+
+    const searchInput = document.getElementById("search-input");
+    const questListEl = document.getElementById("quest-list");
+    const questListEmptyEl = document.getElementById("quest-list-empty");
+
+    const deleteModal = document.getElementById("delete-modal");
+    const deleteModalTarget = document.getElementById("delete-modal-target");
+    const cancelDeleteBtn = document.getElementById("cancel-delete-btn");
+    const confirmDeleteBtn = document.getElementById("confirm-delete-btn");
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-emerald-950/95 border-emerald-400/70 text-emerald-200",
+        error: "bg-rose-950/95 border-rose-400/70 text-rose-200",
+        info: "bg-slate-900/95 border-cyan-400/70 text-cyan-200"
+      };
+      toast.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs sm:text-sm font-bold shadow-xl transition-all duration-200 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 220);
+      }, 3600);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function setDbStatus(online, label) {
+      dbStatusDot.className = `w-2 h-2 rounded-full ${online ? "bg-emerald-400" : "bg-rose-400"}`;
+      dbStatusText.textContent = label;
+    }
+
+    async function handleGoogleLogin() {
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await signInWithPopup(auth, provider);
+        showToast("Google 帳號登入成功！", "success");
+      } catch (err) {
+        const code = err?.code || "";
+        if (code === "auth/popup-closed-by-user") {
+          showToast("已取消 Google 登入", "info");
+        } else {
+          showToast(`登入失敗：${err?.message || "請檢查網域或彈窗設定"}`, "error");
+        }
+      }
+    }
+
+    async function handleLogout() {
+      try {
+        await signOut(auth);
+        showToast("已登出 Google 帳號", "info");
+      } catch (err) {
+        showToast(`登出失敗：${err?.message || "未知錯誤"}`, "error");
+      }
+    }
+
+    googleLoginBtn.addEventListener("click", handleGoogleLogin);
+    gateLoginBtn.addEventListener("click", handleGoogleLogin);
+    logoutBtn.addEventListener("click", handleLogout);
+
+    copyUidBtn.addEventListener("click", async () => {
+      if (!currentUser?.uid) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(currentUser.uid);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = currentUser.uid;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        showToast(`已複製 UID：${currentUser.uid}`, "success");
+      } catch (_) {
+        showToast(`你的 UID：${currentUser.uid}`, "info");
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user && !user.isAnonymous ? user : null;
+      if (currentUser) {
+        googleLoginBtn.classList.add("hidden");
+        authGateBanner.classList.add("hidden");
+        userBadge.classList.remove("hidden");
+        userBadge.classList.add("flex");
+        userName.textContent = currentUser.displayName || "管理員";
+        userEmail.textContent = currentUser.email || currentUser.uid;
+        if (currentUser.photoURL) {
+          userAvatar.src = currentUser.photoURL;
+          userAvatar.classList.remove("hidden");
+        } else {
+          userAvatar.classList.add("hidden");
+        }
+        saveQuestBtn.disabled = false;
+      } else {
+        googleLoginBtn.classList.remove("hidden");
+        authGateBanner.classList.remove("hidden");
+        userBadge.classList.add("hidden");
+        userBadge.classList.remove("flex");
+        saveQuestBtn.disabled = true;
+      }
+      renderQuestList();
+    });
+
+    function getSortedQuests() {
+      return Object.entries(questsMap)
+        .map(([key, val]) => ({
+          id: String(val?.id || key),
+          title: String(val?.title || key),
+          desc: String(val?.desc || ""),
+          rewardPoints: Math.max(0, Math.floor(Number(val?.rewardPoints) || 0)),
+          order: Number.isFinite(Number(val?.order)) ? Number(val.order) : 999,
+          autoUnlock: Boolean(val?.autoUnlock)
+        }))
+        .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+    }
+
+    function updateStats(list) {
+      statTotalQuests.textContent = String(list.length);
+      const sumPts = list.reduce((acc, q) => acc + q.rewardPoints, 0);
+      statTotalPoints.textContent = sumPts.toLocaleString("zh-TW");
+      const autoCount = list.filter(q => q.autoUnlock).length;
+      statAutoQuests.textContent = String(autoCount);
+    }
+
+    function resetForm() {
+      editingQuestId = null;
+      formHeading.textContent = "➕ 新增任務";
+      resetFormBtn.classList.add("hidden");
+      questIdInput.disabled = false;
+      genIdBtn.classList.remove("hidden");
+      questForm.reset();
+      const list = getSortedQuests();
+      questOrderInput.value = String(list.length + 1);
+      questRewardInput.value = "0";
+      questAutoUnlockInput.checked = true;
+      saveQuestBtn.textContent = "新增任務到 Firebase";
+    }
+
+    function startEditQuest(q) {
+      editingQuestId = q.id;
+      formHeading.textContent = `✏️ 編輯任務：${q.id}`;
+      resetFormBtn.classList.remove("hidden");
+      questIdInput.value = q.id;
+      questIdInput.disabled = true;
+      genIdBtn.classList.add("hidden");
+      questTitleInput.value = q.title;
+      questDescInput.value = q.desc;
+      questRewardInput.value = String(q.rewardPoints);
+      questOrderInput.value = String(q.order);
+      questAutoUnlockInput.checked = Boolean(q.autoUnlock);
+      saveQuestBtn.textContent = "更新任務內容";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    resetFormBtn.addEventListener("click", resetForm);
+
+    genIdBtn.addEventListener("click", () => {
+      const existing = Object.keys(questsMap);
+      let idx = existing.length + 1;
+      while (questsMap[`q${idx}`]) idx++;
+      questIdInput.value = `q${idx}`;
+    });
+
+    function openDeleteModal(q) {
+      if (!currentUser) {
+        showToast("請先登入 Google 帳號才能刪除任務", "error");
+        return;
+      }
+      pendingDeleteId = q.id;
+      deleteModalTarget.innerHTML = `
+        <div class="font-black text-amber-300">[${escapeHtml(q.id)}] ${escapeHtml(q.title)}</div>
+        <div class="text-xs text-slate-400 mt-1">獎勵：${q.rewardPoints} 積分</div>
+      `;
+      deleteModal.classList.remove("hidden");
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      deleteModal.classList.add("hidden");
+    }
+
+    cancelDeleteBtn.addEventListener("click", closeDeleteModal);
+    deleteModal.addEventListener("click", (e) => {
+      if (e.target === deleteModal) closeDeleteModal();
+    });
+
+    confirmDeleteBtn.addEventListener("click", async () => {
+      if (!pendingDeleteId) return;
+      const targetId = pendingDeleteId;
+      confirmDeleteBtn.disabled = true;
+      try {
+        await remove(ref(db, `quests/${targetId}`));
+        if (editingQuestId === targetId) resetForm();
+        showToast(`已刪除任務「${targetId}」`, "success");
+        closeDeleteModal();
+      } catch (err) {
+        const msg = err?.code === "PERMISSION_DENIED"
+          ? "權限不足：請確認你的 Google UID 已加入 Firebase 資料庫規則"
+          : (err?.message || "刪除失敗");
+        showToast(msg, "error");
+      } finally {
+        confirmDeleteBtn.disabled = false;
+      }
+    });
+
+    function renderQuestList() {
+      const list = getSortedQuests();
+      updateStats(list);
+
+      const kw = searchInput.value.trim().toLowerCase();
+      const filtered = kw
+        ? list.filter(q =>
+            q.id.toLowerCase().includes(kw) ||
+            q.title.toLowerCase().includes(kw) ||
+            q.desc.toLowerCase().includes(kw)
+          )
+        : list;
+
+      questListEl.innerHTML = "";
+      if (filtered.length === 0) {
+        questListEmptyEl.classList.remove("hidden");
+        return;
+      }
+      questListEmptyEl.classList.add("hidden");
+
+      filtered.forEach((q) => {
+        const card = document.createElement("div");
+        card.className = "rounded-xl bg-slate-950/75 border border-slate-800 hover:border-cyan-500/40 p-4 flex flex-col gap-2.5 transition-colors";
+        card.innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-mono font-black px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${escapeHtml(q.id)}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">排序 #${q.order}</span>
+              ${q.autoUnlock
+                ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">自動解鎖</span>`
+                : `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400">事件觸發</span>`}
+            </div>
+            <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">🏆 +${q.rewardPoints} 積分</span>
+          </div>
+          <div class="text-sm sm:text-base font-black text-white">${escapeHtml(q.title)}</div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed whitespace-pre-wrap">${escapeHtml(q.desc)}</p>
+          <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-800/80">
+            <button type="button" data-action="edit" class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-cyan-300 text-xs font-bold">編輯</button>
+            <button type="button" data-action="delete" class="voxel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold">刪除</button>
+          </div>
+        `;
+        card.querySelector('[data-action="edit"]').addEventListener("click", () => startEditQuest(q));
+        card.querySelector('[data-action="delete"]').addEventListener("click", () => openDeleteModal(q));
+        questListEl.appendChild(card);
+      });
+    }
+
+    searchInput.addEventListener("input", renderQuestList);
+
+    questForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUser) {
+        showToast("請先登入 Google 帳號", "error");
+        return;
+      }
+      const rawId = (editingQuestId || questIdInput.value).trim();
+      if (!rawId) {
+        showToast("請輸入任務 ID", "error");
+        return;
+      }
+      if (/[.$#\[\]\/]/.test(rawId)) {
+        showToast("任務 ID 不可包含 . $ # [ ] / 等字元", "error");
+        return;
+      }
+      const title = questTitleInput.value.trim();
+      const desc = questDescInput.value.trim();
+      const rewardPoints = Math.max(0, Math.floor(Number(questRewardInput.value) || 0));
+      const order = Math.max(1, Math.floor(Number(questOrderInput.value) || 1));
+      const autoUnlock = Boolean(questAutoUnlockInput.checked);
+
+      if (!title || !desc) {
+        showToast("請填寫任務名稱與任務說明", "error");
+        return;
+      }
+
+      saveQuestBtn.disabled = true;
+      try {
+        await set(ref(db, `quests/${rawId}`), {
+          id: rawId,
+          title,
+          desc,
+          rewardPoints,
+          order,
+          autoUnlock,
+          updatedBy: currentUser.email || currentUser.uid,
+          updatedAt: serverTimestamp()
+        });
+        showToast(editingQuestId ? `已更新任務「${rawId}」` : `已新增任務「${rawId}」`, "success");
+        resetForm();
+      } catch (err) {
+        const msg = err?.code === "PERMISSION_DENIED"
+          ? "權限不足：請確認你的 Google UID 已加入 Firebase 資料庫規則"
+          : (err?.message || "儲存失敗");
+        showToast(msg, "error");
+      } finally {
+        saveQuestBtn.disabled = !currentUser;
+      }
+    });
+
+    // Subscribe to Firebase quests node
+    onValue(
+      ref(db, "quests"),
+      (snap) => {
+        questsMap = snap.val() || {};
+        setDbStatus(true, "Firebase 已連線");
+        renderQuestList();
+        if (!editingQuestId) {
+          questOrderInput.value = String(getSortedQuests().length + 1);
+        }
+      },
+      (err) => {
+        setDbStatus(false, "讀取失敗");
+        showToast(`讀取任務資料失敗：${err?.message || "請檢查資料庫規則"}`, "error");
+      }
+    );
+
+    // Initialize default form state
+    questAutoUnlockInput.checked = true;
+  </script>
+</body>
+</html>
