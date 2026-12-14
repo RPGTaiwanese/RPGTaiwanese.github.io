@@ -106,30 +106,54 @@
     點擊開始對話
   </button>
 
-  <!-- RPG SIGNPOST NOTICE MODAL -->
-  <div id="sign-notice-modal" class="hidden fixed inset-0 z-50 bg-slate-950/45 flex items-center justify-center p-4 pointer-events-auto">
-    <div class="voxel-card rounded-2xl p-5 max-w-lg w-full flex flex-col gap-3 border-2 border-amber-400/80 shadow-2xl max-h-[85vh]">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
-        <h3 class="text-lg sm:text-xl font-black text-amber-300">📌 場外冒險者公告欄</h3>
+  <!-- PLAYER FEEDBACK MODAL (Opened from Map Signpost "玩家問題回報") -->
+  <div id="sign-notice-modal" class="hidden fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4 pointer-events-auto">
+    <div class="voxel-card rounded-2xl p-5 max-w-2xl w-full flex flex-col gap-3 border-2 border-amber-400/80 shadow-2xl max-h-[88vh]">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 shrink-0">
+        <div>
+          <h3 class="text-lg sm:text-xl font-black text-amber-300">📋 玩家問題回報與意見箱</h3>
+          <p class="text-[11px] text-slate-400">可回報 Bug、提出遊戲建議，並查看其他玩家的反饋</p>
+        </div>
         <button id="close-sign-notice-btn" type="button" class="voxel-btn bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white text-xs font-bold px-3 py-1.5 rounded-lg">關閉 ✕</button>
       </div>
-      <div class="flex flex-col gap-2.5 overflow-y-auto scrollbar-thin pr-1 text-xs sm:text-sm text-slate-200 leading-relaxed">
-        <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3">
-          <div class="font-black text-amber-300 mb-1">📢 最新版本更新公告</div>
-          <p>歡迎來到「線上遊戲-場外倖存者」！大廳右側新增 <strong class="text-cyan-300">深海異音 NPC</strong>，左側新增 <strong class="text-emerald-300">Xbox 360 遊戲說明手把</strong> 與本公告欄，歡迎探索對話！</p>
+
+      <form id="feedback-form" class="bg-slate-900/85 border border-slate-800 rounded-xl p-3.5 flex flex-col gap-2.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="feedback-type-select" class="rounded-lg bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none px-2.5 py-1.5 text-xs font-bold text-amber-300">
+            <option value="問題回報">🐛 問題回報</option>
+            <option value="遊戲意見">💡 遊戲意見</option>
+            <option value="其他反饋">💬 其他反饋</option>
+          </select>
+          <span class="text-[11px] text-slate-400">將以目前暱稱與頭像公開發布</span>
         </div>
-        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1">
-          <div class="font-black text-cyan-300">🗺️ 地圖與模式擴充</div>
-          <p>「單人牌位模式」與「多人模式」皆支援選擇 <strong class="text-white">場外地區</strong>、<strong class="text-white">臭矮人森林</strong>、<strong class="text-white">曠野之息</strong> 三張地圖，單人牌位生存榜會即時記錄並刷新最高生存紀錄！</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <textarea id="feedback-content-input" rows="2" maxlength="400" required placeholder="請輸入遇到的問題或想建議的內容（最多 400 字）..." class="flex-1 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-3 py-2 text-xs sm:text-sm text-white placeholder-slate-500 resize-none"></textarea>
+          <button id="submit-feedback-btn" type="submit" class="voxel-btn sm:w-28 py-2 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shrink-0">送出回報</button>
         </div>
-        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1">
-          <div class="font-black text-rose-300">🎲 全新地圖隨機事件</div>
-          <p>戰鬥中將隨機觸發：✈️ 黃仁勳偷渡 50 系顯卡空投（加速 5 秒）、🥟 棕色塵埃2包子攤（回 20 HP＋白色聖光）、🗿 楓之谷輪迴碑石（怪物生成加倍 10 秒＋拿刀殺人魔追擊）。</p>
+      </form>
+
+      <div class="flex items-center justify-between text-xs font-bold text-slate-300 px-0.5 shrink-0">
+        <span>💬 玩家反饋列表</span>
+        <span id="feedback-count-label" class="text-amber-300 font-mono">0 則</span>
+      </div>
+      <div id="feedback-list" class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto scrollbar-thin pr-1 text-xs sm:text-sm">
+        <div class="text-xs text-slate-400 text-center py-6">目前尚無玩家回報，歡迎成為第一位留言的玩家！</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANNOUNCEMENTS MODAL (Scrollable, Unlimited Items from Firebase RTDB) -->
+  <div id="announcements-modal" class="hidden fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4 pointer-events-auto">
+    <div class="voxel-card rounded-2xl p-5 max-w-2xl w-full flex flex-col gap-3 border-2 border-cyan-400/80 shadow-2xl max-h-[86vh]">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 shrink-0">
+        <div class="flex items-center gap-2">
+          <h3 class="text-lg sm:text-xl font-black text-cyan-300">📢 遊戲公告</h3>
+          <span id="announcements-count-badge" class="text-[11px] font-mono font-black px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-500/40">0 則</span>
         </div>
-        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1">
-          <div class="font-black text-emerald-300">⚙️ 效能與音量優化</div>
-          <p>點擊上方「⚙️ 設定」可自由調整音量大小與效能模式（電腦預設「高」、手機預設「中」正常解析度省電模式，也可切換「低」極致順暢）。</p>
-        </div>
+        <button id="close-announcements-btn" type="button" class="voxel-btn bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white text-xs font-bold px-3 py-1.5 rounded-lg">關閉 ✕</button>
+      </div>
+      <div id="announcements-list" class="flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto scrollbar-thin pr-1 text-xs sm:text-sm text-slate-200 leading-relaxed">
+        <div class="text-xs text-slate-400 text-center py-8">目前尚無公告</div>
       </div>
     </div>
   </div>
@@ -246,6 +270,15 @@
           正常（電腦／手機預設）：標準 1.0x 渲染解析度，兼顧清晰度與流暢度
         </div>
       </div>
+
+      <!-- FPS Display Toggle -->
+      <div class="bg-slate-900/85 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-sm font-black text-white">📊 顯示遊戲 FPS</div>
+          <div class="text-[11px] text-slate-400">於左上角標題視窗下方即時顯示幀率</div>
+        </div>
+        <button id="fps-toggle-btn" type="button" class="voxel-btn px-3.5 py-1.5 rounded-lg text-xs font-black border bg-slate-800 text-slate-300 border-slate-600 cursor-pointer shrink-0">關閉</button>
+      </div>
     </div>
   </div>
 
@@ -285,13 +318,19 @@
     </div>
   </div>
 
+  <!-- Top-Left FPS Overlay (below title window) -->
+  <div id="fps-overlay" class="hidden fixed top-[62px] left-2 sm:top-[88px] sm:left-4 z-40 pointer-events-none select-none bg-slate-950/85 border border-cyan-500/50 rounded-lg px-2.5 py-1 shadow-lg flex items-center gap-1.5">
+    <span id="fps-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="fps-value-text" class="text-xs font-mono font-black text-emerald-300">FPS: --</span>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- LOBBY VIEW -->
   <div id="lobby-view" class="fixed inset-0 z-10 flex flex-col justify-between p-1.5 sm:p-4 pb-24 sm:pb-28 pointer-events-none overflow-y-auto gap-1.5 sm:gap-2.5">
     <!-- Header Bar -->
-    <header class="voxel-card relative rounded-xl p-1.5 sm:p-3.5 flex items-start justify-between gap-2 pointer-events-auto">
+    <header class="voxel-card relative z-[35] rounded-xl p-1.5 sm:p-3.5 flex items-start justify-between gap-2 pointer-events-auto">
       <div class="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
       <div class="flex items-center gap-1.5 sm:gap-3">
         <div class="relative w-9 h-9 sm:w-12 sm:h-12 rounded-xl overflow-hidden border-2 border-emerald-300/90 shrink-0 shadow-[0_0_14px_rgba(52,211,153,0.45)] bg-slate-950">
@@ -334,13 +373,21 @@
           🏆 排行榜
         </button>
 
+        <button id="lobby-announcement-btn" class="voxel-btn relative bg-slate-800 hover:bg-slate-700 border border-cyan-400/60 text-cyan-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold">
+          📢 公告
+        </button>
+
         <button id="lobby-quest-btn" class="voxel-btn relative bg-slate-800 hover:bg-slate-700 border border-amber-500/60 text-amber-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold">
           📜 任務
           <span id="lobby-quest-dot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-rose-500 border border-white animate-ping"></span>
         </button>
 
         <button id="toggle-lobby-panels-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-cyan-500/50 text-cyan-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold">
-          📋 收起面板
+          ⚔️ 戰鬥
+        </button>
+
+        <button id="lobby-chat-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-emerald-400/60 text-emerald-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold">
+          💬 聊天室
         </button>
 
       </div>
@@ -363,7 +410,7 @@
     </header>
 
     <!-- Draggable & Collapsible Online Players Window (Open by default) -->
-    <div id="online-players-box" class="fixed top-[178px] sm:top-[206px] right-2 sm:right-3 z-20 w-[46vw] sm:w-72 bg-slate-950/60 border border-slate-700/70 rounded-xl p-2 flex flex-col gap-1.5 pointer-events-auto shadow-lg select-none">
+    <div id="online-players-box" class="fixed top-[178px] sm:top-[206px] right-2 sm:right-3 z-[38] w-[46vw] sm:w-72 bg-slate-950/60 border border-slate-700/70 rounded-xl p-2 flex flex-col gap-1.5 pointer-events-auto shadow-lg select-none">
       <div id="online-players-header" class="flex items-center justify-between gap-1 cursor-move touch-none">
         <div class="flex items-center gap-1">
           <span class="text-slate-400 text-xs">⋮⋮</span>
@@ -374,14 +421,17 @@
       <div id="players-list" class="flex flex-1 flex-col gap-1 overflow-y-auto scrollbar-thin pr-0.5 text-xs max-h-32 sm:max-h-40 border-t border-slate-800/80 pt-1.5"></div>
     </div>
 
-    <!-- Draggable Solo Ranked Survival Top 10 Leaderboard (Closed by default, opened via 排行榜 button) -->
-    <div id="leaderboard-box" class="hidden fixed top-[132px] sm:top-[168px] left-2 sm:left-3 z-20 voxel-card rounded-xl p-2 sm:p-2.5 flex flex-col gap-2 w-[78vw] sm:w-80 pointer-events-auto select-none shadow-lg">
-      <div id="leaderboard-header" class="flex items-center justify-between gap-1.5 w-full cursor-move touch-none">
+    <!-- Draggable Solo Ranked Survival Leaderboard (Closed by default, opened via 排行榜 button) -->
+    <div id="leaderboard-box" class="hidden fixed top-[110px] sm:top-[140px] left-2 sm:left-4 z-30 voxel-card rounded-2xl p-3 sm:p-4 flex flex-col gap-2.5 w-[92vw] sm:w-[540px] md:w-[640px] max-w-[95vw] pointer-events-auto select-none shadow-2xl border border-amber-400/40">
+      <div id="leaderboard-header" class="flex items-center justify-between gap-2 w-full cursor-move touch-none">
         <span class="text-slate-400 text-xs shrink-0">⋮⋮</span>
-        <h2 class="flex-1 text-center text-xs sm:text-sm font-extrabold tracking-wider text-amber-300">🏆 單人牌位生存榜</h2>
-        <button id="close-leaderboard-btn" type="button" aria-label="關閉排行榜" class="voxel-btn w-6 h-6 rounded-md bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs font-black flex items-center justify-center shrink-0">✕</button>
+        <h2 class="flex-1 text-center text-sm sm:text-base font-extrabold tracking-wider text-amber-300">🏆 單人牌位生存榜</h2>
+        <button id="close-leaderboard-btn" type="button" aria-label="關閉排行榜" class="voxel-btn w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs font-black flex items-center justify-center shrink-0">✕</button>
       </div>
-      <div id="leaderboard-list" class="flex flex-col gap-1.5 overflow-y-auto scrollbar-thin pr-1 text-xs max-h-40 sm:max-h-72 border-t border-slate-800 pt-2">
+      <div class="flex items-center gap-2">
+        <input id="leaderboard-search-input" type="search" placeholder="搜尋玩家名稱或 ID..." class="w-full rounded-xl bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none px-3 py-1.5 text-xs sm:text-sm text-white placeholder-slate-400" />
+      </div>
+      <div id="leaderboard-list" class="flex flex-col gap-1.5 overflow-y-auto scrollbar-thin pr-1 text-xs sm:text-sm max-h-[50vh] sm:max-h-[56vh] border-t border-slate-800 pt-2">
         <div class="text-xs text-slate-400 text-center py-3">目前沒有紀錄，快去挑戰ㄅ！</div>
       </div>
     </div>
@@ -397,21 +447,20 @@
         </div>
       </div>
 
-      <!-- Right Column: Combat Settings Button, Online Players & Enlarged Chat -->
+      <!-- Right Column: Enlarged Chat (original position & size, draggable & closeable) -->
       <section class="lg:col-span-4 flex flex-col gap-3 pointer-events-auto">
-        <button id="open-combat-settings-btn" class="voxel-btn w-full rounded-xl p-3.5 bg-gradient-to-r from-indigo-600 via-cyan-600 to-teal-600 hover:from-indigo-500 hover:to-teal-500 border-2 border-cyan-300/60 text-left flex items-center justify-between gap-2 shadow-xl">
-          <div>
-            <div class="text-base font-black text-white flex items-center gap-2">⚔️ 玩家戰鬥設定</div>
-            <div id="combat-settings-summary" class="text-xs font-bold text-cyan-100 mt-0.5">🛡️ 戰士 ・ ⚡ 星爆氣流斬</div>
-          </div>
-          <span class="text-xs font-black px-2.5 py-1 rounded-lg bg-slate-950/60 text-cyan-200 border border-cyan-400/40 shrink-0">切換設定 ▸</span>
-        </button>
-
-        <div id="chat-panel" class="bg-slate-950/35 backdrop-blur-[2px] border-2 border-cyan-400/35 shadow-lg rounded-xl p-3.5 flex flex-col gap-2 h-96 sm:h-[420px] transition-colors">
-          <div class="flex items-center justify-end">
-            <button id="chat-mode-toggle-btn" type="button" class="voxel-btn bg-slate-900/65 hover:bg-slate-800/80 border border-cyan-400/50 text-cyan-200 text-xs font-bold px-2.5 py-1 rounded-lg">
-              🌓 半透明
-            </button>
+        <div id="chat-panel" class="bg-slate-950/35 backdrop-blur-[2px] border-2 border-cyan-400/35 shadow-lg rounded-xl p-3.5 flex flex-col gap-2 h-96 sm:h-[420px] lg:h-[clamp(260px,46vh,540px)] transition-colors">
+          <div id="chat-panel-header" class="flex items-center justify-between gap-2 cursor-move touch-none select-none">
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-400 text-xs">⋮⋮</span>
+              <span class="text-xs font-extrabold text-emerald-300">💬 聊天室</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="chat-mode-toggle-btn" type="button" class="voxel-btn bg-slate-900/65 hover:bg-slate-800/80 border border-cyan-400/50 text-cyan-200 text-xs font-bold px-2.5 py-1 rounded-lg">
+                🌓 半透明
+              </button>
+              <button id="close-chat-btn" type="button" aria-label="關閉聊天室" class="voxel-btn w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs font-black flex items-center justify-center shrink-0">✕</button>
+            </div>
           </div>
           <div id="chat-messages" class="flex-1 min-h-[110px] overflow-y-auto scrollbar-thin bg-slate-900/35 rounded-lg p-2.5 flex flex-col gap-2 text-sm sm:text-[15px] border border-slate-700/45"></div>
           <div id="sticker-bar" class="flex flex-wrap gap-1.5"></div>
@@ -872,6 +921,7 @@
     // =========================================================================
     const state = {
       uid: null,
+      photoURL: null,
       deviceId: (() => {
         try {
           let id = localStorage.getItem("baha_device_id");
@@ -939,7 +989,7 @@
       isSpectating: false,
       spectateTargetUid: null,
       spectateTargetName: "",
-      lobbyPanelsHidden: window.innerWidth < 1024,
+      lobbyPanelsHidden: false,
       onlinePlayersExpanded: true,
       sceneReady: false,
       authReady: false,
@@ -1440,10 +1490,15 @@
         btn.className = `class-opt voxel-card rounded-lg p-2.5 text-left ${state.selectedClass === cls.id ? "voxel-selected" : ""}`;
         btn.dataset.classId = cls.id;
         btn.innerHTML = `
-          <div class="flex items-center gap-1.5 font-bold text-white text-xs sm:text-sm">
-            <span>${cls.icon}</span><span>${cls.name}</span>
+          <div class="flex items-center gap-2.5">
+            <canvas class="combat-3d-canvas w-20 h-20 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="160" height="160" data-model-kind="class" data-model-id="${cls.id}"></canvas>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 font-bold text-white text-xs sm:text-sm">
+                <span>${cls.icon}</span><span>${cls.name}</span>
+              </div>
+              <p class="text-[11px] text-slate-300 mt-0.5 leading-snug">${cls.desc}</p>
+            </div>
           </div>
-          <p class="text-[11px] text-slate-300 mt-0.5 leading-snug">${cls.desc}</p>
         `;
         btn.addEventListener("click", () => {
           state.selectedClass = cls.id;
@@ -1576,14 +1631,8 @@
         });
       }
 
-      const applyLobbyPanelsVisibility = () => {
-        document.getElementById("lobby-panels").classList.toggle("hidden", state.lobbyPanelsHidden);
-        document.getElementById("toggle-lobby-panels-btn").textContent = state.lobbyPanelsHidden ? "📋 展開" : "📋 收起";
-      };
-      applyLobbyPanelsVisibility();
       document.getElementById("toggle-lobby-panels-btn").addEventListener("click", () => {
-        state.lobbyPanelsHidden = !state.lobbyPanelsHidden;
-        applyLobbyPanelsVisibility();
+        openCombatSettingsModal();
       });
 
       const toggleMute = () => {
@@ -2013,12 +2062,44 @@
         });
       };
 
+      try {
+        state.showFps = localStorage.getItem("baha_show_fps") === "1";
+      } catch (_) {
+        state.showFps = false;
+      }
+
+      const updateFpsToggleUI = () => {
+        const btn = document.getElementById("fps-toggle-btn");
+        const overlay = document.getElementById("fps-overlay");
+        const on = Boolean(state.showFps);
+        if (btn) {
+          btn.textContent = on ? "開啟" : "關閉";
+          btn.className = on
+            ? "voxel-btn px-3.5 py-1.5 rounded-lg text-xs font-black border bg-emerald-500/25 text-emerald-300 border-emerald-400/70 cursor-pointer shrink-0"
+            : "voxel-btn px-3.5 py-1.5 rounded-lg text-xs font-black border bg-slate-800 text-slate-300 border-slate-600 cursor-pointer shrink-0";
+        }
+        if (overlay) {
+          overlay.classList.toggle("hidden", !on);
+        }
+      };
+      updateFpsToggleUI();
+      const fpsToggleBtn = document.getElementById("fps-toggle-btn");
+      if (fpsToggleBtn) {
+        fpsToggleBtn.addEventListener("click", () => {
+          state.showFps = !state.showFps;
+          try { localStorage.setItem("baha_show_fps", state.showFps ? "1" : "0"); } catch (_) {}
+          updateFpsToggleUI();
+          playSfx("xp");
+        });
+      }
+
       const renderSettingsUI = () => {
         const slider = document.getElementById("volume-slider");
         const label = document.getElementById("volume-value-label");
         const pct = Math.round(state.volume * 100);
         if (slider) slider.value = String(pct);
         if (label) label.textContent = `${pct}%`;
+        updateFpsToggleUI();
         if (window.applyPerformanceQuality) window.applyPerformanceQuality();
       };
 
@@ -2176,13 +2257,14 @@
         const inp = document.getElementById("chat-input");
         const btn = document.getElementById("chat-mode-toggle-btn");
         if (!panel || !msgs || !inp || !btn) return;
+        const wasHidden = panel.classList.contains("hidden");
         if (chatTranslucent) {
-          panel.className = "bg-slate-950/35 backdrop-blur-[2px] border-2 border-cyan-400/35 shadow-lg rounded-xl p-3.5 flex flex-col gap-2 h-96 sm:h-[420px] transition-colors";
+          panel.className = `bg-slate-950/35 backdrop-blur-[2px] border-2 border-cyan-400/35 shadow-lg rounded-xl p-3.5 flex flex-col gap-2 h-96 sm:h-[420px] lg:h-[clamp(260px,46vh,540px)] transition-colors${wasHidden ? " hidden" : ""}`;
           msgs.className = "flex-1 min-h-[110px] overflow-y-auto scrollbar-thin bg-slate-900/35 rounded-lg p-2.5 flex flex-col gap-2 text-sm sm:text-[15px] border border-slate-700/45";
           inp.className = "flex-1 bg-slate-900/55 border border-slate-600/60 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400";
           btn.textContent = "🌓 半透明";
         } else {
-          panel.className = "voxel-card rounded-xl p-3.5 flex flex-col gap-2 h-96 sm:h-[420px] transition-colors";
+          panel.className = `voxel-card rounded-xl p-3.5 flex flex-col gap-2 h-96 sm:h-[420px] lg:h-[clamp(260px,46vh,540px)] transition-colors${wasHidden ? " hidden" : ""}`;
           msgs.className = "flex-1 min-h-[110px] overflow-y-auto scrollbar-thin bg-slate-900/75 rounded-lg p-2.5 flex flex-col gap-2 text-sm sm:text-[15px] border border-slate-800";
           inp.className = "flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400";
           btn.textContent = "🧱 原版";
@@ -2190,9 +2272,75 @@
       };
       const chatModeBtn = document.getElementById("chat-mode-toggle-btn");
       if (chatModeBtn) {
+        chatModeBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
         chatModeBtn.addEventListener("click", () => {
           chatTranslucent = !chatTranslucent;
           applyChatMode();
+        });
+      }
+
+      const chatPanelEl = document.getElementById("chat-panel");
+      const chatHeaderEl = document.getElementById("chat-panel-header");
+      const openChatBtn = document.getElementById("lobby-chat-btn");
+      const closeChatBtn = document.getElementById("close-chat-btn");
+      let chatDrag = { active: false, moved: false, startX: 0, startY: 0, origLeft: 0, origTop: 0, origWidth: 0, origHeight: 0 };
+      if (openChatBtn && chatPanelEl) {
+        openChatBtn.addEventListener("click", () => {
+          chatPanelEl.classList.toggle("hidden");
+        });
+      }
+      if (closeChatBtn && chatPanelEl) {
+        closeChatBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+        closeChatBtn.addEventListener("click", () => {
+          chatPanelEl.classList.add("hidden");
+        });
+      }
+      if (chatHeaderEl && chatPanelEl) {
+        chatHeaderEl.addEventListener("pointerdown", (e) => {
+          if (e.target && (e.target.closest("#close-chat-btn") || e.target.closest("#chat-mode-toggle-btn"))) return;
+          const rect = chatPanelEl.getBoundingClientRect();
+          chatDrag = {
+            active: true,
+            moved: false,
+            startX: e.clientX,
+            startY: e.clientY,
+            origLeft: rect.left,
+            origTop: rect.top,
+            origWidth: rect.width,
+            origHeight: rect.height
+          };
+          chatHeaderEl.setPointerCapture(e.pointerId);
+        });
+        chatHeaderEl.addEventListener("pointermove", (e) => {
+          if (!chatDrag.active) return;
+          const dx = e.clientX - chatDrag.startX;
+          const dy = e.clientY - chatDrag.startY;
+          if (Math.hypot(dx, dy) > 5) chatDrag.moved = true;
+          if (chatDrag.moved) {
+            if (chatPanelEl.style.position !== "fixed") {
+              chatPanelEl.style.position = "fixed";
+              chatPanelEl.style.zIndex = "30";
+              chatPanelEl.style.margin = "0";
+              chatPanelEl.style.width = `${chatDrag.origWidth}px`;
+            }
+            const maxL = Math.max(8, window.innerWidth - chatPanelEl.offsetWidth - 8);
+            const maxT = Math.max(8, window.innerHeight - chatPanelEl.offsetHeight - 8);
+            chatPanelEl.style.left = `${Math.max(8, Math.min(maxL, chatDrag.origLeft + dx))}px`;
+            chatPanelEl.style.top = `${Math.max(8, Math.min(maxT, chatDrag.origTop + dy))}px`;
+          }
+        });
+        const finishChatDrag = () => { chatDrag.active = false; };
+        chatHeaderEl.addEventListener("pointerup", finishChatDrag);
+        chatHeaderEl.addEventListener("pointercancel", finishChatDrag);
+        window.addEventListener("resize", () => {
+          if (chatPanelEl.style.position === "fixed") {
+            const maxL = Math.max(8, window.innerWidth - chatPanelEl.offsetWidth - 8);
+            const maxT = Math.max(8, window.innerHeight - chatPanelEl.offsetHeight - 8);
+            const curL = parseFloat(chatPanelEl.style.left) || 8;
+            const curT = parseFloat(chatPanelEl.style.top) || 8;
+            chatPanelEl.style.left = `${Math.max(8, Math.min(maxL, curL))}px`;
+            chatPanelEl.style.top = `${Math.max(8, Math.min(maxT, curT))}px`;
+          }
         });
       }
 
@@ -2461,12 +2609,17 @@
       lbHeader.addEventListener("pointerup", finishLbDrag);
       lbHeader.addEventListener("pointercancel", finishLbDrag);
 
-      document.getElementById("open-combat-settings-btn").addEventListener("click", () => {
+      function openCombatSettingsModal() {
         document.getElementById("combat-settings-modal").classList.remove("hidden");
-      });
-      document.getElementById("close-combat-settings-btn").addEventListener("click", () => {
+        if (typeof window.startCombat3DPreviews === "function") window.startCombat3DPreviews();
+      }
+      function closeCombatSettingsModal() {
         document.getElementById("combat-settings-modal").classList.add("hidden");
-      });
+        if (typeof window.stopCombat3DPreviews === "function") window.stopCombat3DPreviews();
+      }
+      const openCombatBtnEl = document.getElementById("open-combat-settings-btn");
+      if (openCombatBtnEl) openCombatBtnEl.addEventListener("click", openCombatSettingsModal);
+      document.getElementById("close-combat-settings-btn").addEventListener("click", closeCombatSettingsModal);
       // Draggable & Collapsible Online Players Window
       const opBox = document.getElementById("online-players-box");
       const opHeader = document.getElementById("online-players-header");
@@ -2674,6 +2827,7 @@
             unlockedIds: state.questsState.unlockedIds || [],
             completedIds: state.questsState.completedIds || []
           },
+          photoURL: state.photoURL || null,
           isAnonymous: state.isAnonymous,
           updatedAt: serverTimestamp()
         });
@@ -2695,6 +2849,7 @@
           uid: state.uid,
           deviceId: state.deviceId,
           nickname: state.nickname,
+          photoURL: state.photoURL || null,
           rank: rank.name,
           status: statusText,
           offline: false,
@@ -2719,6 +2874,7 @@
     async function loadOrInitUserProfile(user) {
       state.uid = user.uid;
       state.isAnonymous = user.isAnonymous;
+      state.photoURL = (!user.isAnonymous && user.photoURL) ? user.photoURL : null;
       try {
         const snap = await get(ref(db, `users/${user.uid}`));
         if (snap.exists()) {
@@ -2766,6 +2922,7 @@
       try {
         const result = await linkWithPopup(auth.currentUser, provider);
         state.isAnonymous = false;
+        state.photoURL = result.user.photoURL || null;
         if (result.user.displayName && anonName.startsWith("體素旅人")) {
           state.nickname = result.user.displayName;
         }
@@ -2804,6 +2961,7 @@
             }
             state.uid = gUser.uid;
             state.isAnonymous = false;
+            state.photoURL = gUser.photoURL || (gSnap.exists() ? gSnap.val().photoURL : null) || null;
             await syncUserProfile();
             await updateLobbyPresence("大廳");
             updateProfileUI();
@@ -2940,35 +3098,63 @@
       return Array.from(mergedMap.values());
     }
 
+    function renderAvatarTag(photoUrl, nickname, sizeCls = "w-5 h-5", extraCls = "") {
+      if (photoUrl) {
+        return `<img src="${escapeHtml(photoUrl)}" referrerpolicy="no-referrer" alt="" class="${sizeCls} rounded-full object-cover border border-cyan-400/50 shrink-0 ${extraCls}" />`;
+      }
+      const ch = escapeHtml((nickname || "玩").slice(0, 1));
+      return `<span class="${sizeCls} rounded-full bg-slate-700 text-slate-200 border border-slate-500/70 inline-flex items-center justify-center text-[10px] font-black shrink-0 ${extraCls}">${ch}</span>`;
+    }
+
     function renderSoloLeaderboard(entries) {
       const box = document.getElementById("leaderboard-list");
       if (!box) return;
+      const searchEl = document.getElementById("leaderboard-search-input");
+      const kw = searchEl ? searchEl.value.trim().toLowerCase() : "";
       const merged = mergeSoloLeaderboardEntries(entries !== undefined ? entries : remoteSoloLeaderboardCache);
-      const sorted = merged
+      const allSorted = merged
         .filter(e => e && typeof e.survivalTime === "number")
         .sort((a, b) => b.survivalTime - a.survivalTime)
-        .slice(0, 10);
-      if (sorted.length === 0) {
-        box.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">尚無單人牌位紀錄，快去挑戰吧！</div>`;
+        .map((e, i) => ({ ...e, _rankPos: i + 1 }));
+
+      const filtered = kw
+        ? allSorted.filter(e =>
+            String(e.nickname || "").toLowerCase().includes(kw) ||
+            String(e.uid || "").toLowerCase().includes(kw)
+          ).slice(0, 50)
+        : allSorted.slice(0, 20);
+
+      if (filtered.length === 0) {
+        box.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">${kw ? "找不到符合名稱或 ID 的玩家紀錄" : "尚無單人牌位紀錄，快去挑戰吧！"}</div>`;
         return;
       }
       box.innerHTML = "";
-      sorted.forEach((e, idx) => {
+      filtered.forEach((e) => {
+        const pos = e._rankPos;
         const mins = String(Math.floor(e.survivalTime / 60)).padStart(2, "0");
         const secs = String(Math.floor(e.survivalTime % 60)).padStart(2, "0");
-        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+        const medal = pos === 1 ? "🥇" : pos === 2 ? "🥈" : pos === 3 ? "🥉" : `#${pos}`;
+        const uidStr = String(e.uid || "local");
+        const shortId = uidStr.length > 10 ? `${uidStr.slice(0, 8)}...` : uidStr;
         const row = document.createElement("div");
-        row.className = "flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5 gap-2";
+        row.className = "flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 gap-2.5";
         row.innerHTML = `
-          <div class="flex items-center gap-1.5 truncate">
-            <span class="font-black text-amber-300 w-6 shrink-0">${medal}</span>
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <span class="font-black text-amber-300 w-7 shrink-0 text-center">${medal}</span>
+            ${renderAvatarTag(e.photoURL, e.nickname, "w-6 h-6")}
             <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-200 text-[10px] font-bold shrink-0">牌位:${getRankIconByName(e.rank || "蔡B巴")} ${escapeHtml(e.rank || "蔡B巴")}</span>
             <span class="font-bold text-white truncate">${escapeHtml(e.nickname || "巴友")}</span>
+            <span class="text-[11px] font-mono text-slate-400 shrink-0 hidden sm:inline" title="${escapeHtml(uidStr)}">ID:${escapeHtml(shortId)}</span>
           </div>
           <span class="font-mono font-black text-emerald-300 shrink-0">${mins}:${secs}</span>
         `;
         box.appendChild(row);
       });
+    }
+
+    const lbSearchEl = document.getElementById("leaderboard-search-input");
+    if (lbSearchEl) {
+      lbSearchEl.addEventListener("input", () => renderSoloLeaderboard());
     }
 
     function saveLocalSoloLeaderboard(entry) {
@@ -3307,12 +3493,16 @@
         }
         if (listEl) {
           const div = document.createElement("div");
-          div.className = "flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-lg px-2 py-1 gap-1.5";
+          div.className = "flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-lg px-2 py-1 gap-1.5 overflow-visible";
           const stColor = p.status === "對戰中" ? "text-rose-400" : p.status === "觀戰中" ? "text-cyan-400" : "text-emerald-400";
           const canSpectate = !isMe && p.status === "對戰中" && !state.inGame;
+          const shortUid = String(p.uid || "").slice(0, 6);
+          const avatarHtml = renderAvatarTag(p.photoURL, p.nickname, "w-4 h-4", "transition-transform duration-150 ease-out hover:scale-[2.4] hover:z-30 relative cursor-pointer origin-center");
           div.innerHTML = `
-            <div class="flex items-center gap-1 truncate min-w-0">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-visible">
+              ${avatarHtml}
               <span class="font-bold ${isMe ? "text-cyan-300" : "text-white"} truncate">${escapeHtml(p.nickname || "玩家")}${isMe ? " (你)" : ""}</span>
+              <span class="text-[10px] font-mono text-slate-400 shrink-0" title="${escapeHtml(p.uid || "")}">#${escapeHtml(shortUid)}</span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <span class="text-[11px] font-bold ${stColor}">${escapeHtml(p.status || "大廳")}</span>
@@ -3332,11 +3522,12 @@
           activeLobbyUids.add(p.uid);
           let lr = worldState.lobbyAvatars[p.uid];
           const label = p.nickname || "玩家";
-          if (!lr || lr.classId !== (p.classId || "warrior") || lr.label !== label) {
+          const pPhoto = p.photoURL || null;
+          if (!lr || lr.classId !== (p.classId || "warrior") || lr.label !== label || lr.photoUrl !== pPhoto) {
             if (lr) scene.remove(lr.rig.root);
-            const rig = buildArticulatedCharacter(p.classId || "warrior", label);
+            const rig = buildArticulatedCharacter(p.classId || "warrior", label, false, pPhoto);
             scene.add(rig.root);
-            lr = { rig, classId: p.classId || "warrior", label, targetX: p.x || 0, targetY: p.y || 0, targetZ: p.z || 0, facing: p.facing || 0, isMoving: false, grounded: true, animTime: 0, lastMoveAt: 0, data: p };
+            lr = { rig, classId: p.classId || "warrior", label, photoUrl: pPhoto, targetX: p.x || 0, targetY: p.y || 0, targetZ: p.z || 0, facing: p.facing || 0, isMoving: false, grounded: true, animTime: 0, lastMoveAt: 0, data: p };
             worldState.lobbyAvatars[p.uid] = lr;
           }
           const moved = Math.hypot((p.x || 0) - lr.targetX, (p.z || 0) - lr.targetZ) > 0.015;
@@ -3472,6 +3663,18 @@
       onValue(ref(db, "quests"), (snap) => {
         if (typeof window._applyRemoteQuestDefs === "function") {
           window._applyRemoteQuestDefs(snap.val() || {});
+        }
+      });
+
+      onValue(ref(db, "announcements"), (snap) => {
+        if (typeof window._applyRemoteAnnouncements === "function") {
+          window._applyRemoteAnnouncements(snap.val() || {});
+        }
+      });
+
+      onValue(query(ref(db, "feedbacks"), limitToLast(100)), (snap) => {
+        if (typeof window._applyRemoteFeedbacks === "function") {
+          window._applyRemoteFeedbacks(snap.val() || {});
         }
       });
 
@@ -3624,7 +3827,7 @@
       return m;
     }
 
-    function createOverheadUI(labelText, isOffline = false) {
+    function createOverheadUI(labelText, isOffline = false, photoUrl = null) {
       const uiGroup = new THREE.Group();
       uiGroup.position.y = 2.65;
 
@@ -3632,17 +3835,48 @@
         const cvs = document.createElement("canvas");
         cvs.width = 360; cvs.height = 76;
         const ctx = cvs.getContext("2d");
-        ctx.fillStyle = isOffline ? "rgba(30, 41, 59, 0.85)" : "rgba(2, 6, 23, 0.78)";
-        ctx.fillRect(10, 6, 340, 64);
-        ctx.strokeStyle = isOffline ? "#94a3b8" : "#38bdf8";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(10, 6, 340, 64);
-        ctx.font = "bold 28px sans-serif";
-        ctx.fillStyle = isOffline ? "#cbd5e1" : "#f8fafc";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(labelText.slice(0, 16), 180, 38);
+        const drawBanner = (avatarImg = null) => {
+          ctx.clearRect(0, 0, 360, 76);
+          ctx.fillStyle = isOffline ? "rgba(30, 41, 59, 0.85)" : "rgba(2, 6, 23, 0.78)";
+          ctx.fillRect(10, 6, 340, 64);
+          ctx.strokeStyle = isOffline ? "#94a3b8" : "#38bdf8";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(10, 6, 340, 64);
+          ctx.font = "bold 26px sans-serif";
+          ctx.fillStyle = isOffline ? "#cbd5e1" : "#f8fafc";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          if (avatarImg) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(46, 38, 22, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(avatarImg, 24, 16, 44, 44);
+            ctx.restore();
+            ctx.beginPath();
+            ctx.arc(46, 38, 22, 0, Math.PI * 2);
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.fillText(labelText.slice(0, 14), 208, 38);
+          } else {
+            ctx.fillText(labelText.slice(0, 16), 180, 38);
+          }
+        };
+        drawBanner(null);
         const tex = new THREE.CanvasTexture(cvs);
+        if (photoUrl) {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => {
+            try {
+              drawBanner(img);
+              tex.needsUpdate = true;
+            } catch (_) {}
+          };
+          img.src = photoUrl;
+        }
         const namePlane = new THREE.Mesh(
           new THREE.PlaneGeometry(2.4, 0.52),
           new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
@@ -3746,7 +3980,7 @@
       return c.getHex();
     }
 
-    function buildArticulatedCharacter(classId, labelText = "", isOffline = false) {
+    function buildArticulatedCharacter(classId, labelText = "", isOffline = false, photoUrl = null) {
       const cls = CLASSES[classId] || CLASSES.warrior;
       const root = new THREE.Group();
       const bodyPivot = new THREE.Group();
@@ -3934,7 +4168,7 @@
       spinAura.visible = false;
       bodyPivot.add(spinAura);
 
-      const { uiGroup, hpFill } = createOverheadUI(labelText, isOffline);
+      const { uiGroup, hpFill } = createOverheadUI(labelText, isOffline, photoUrl);
       root.add(uiGroup);
 
       const rigObj = {
@@ -5048,7 +5282,7 @@
         : state.inGame
         ? `Lv.${worldState.player.level} ${state.nickname}`
         : state.nickname;
-      playerRig = buildArticulatedCharacter(state.selectedClass, label);
+      playerRig = buildArticulatedCharacter(state.selectedClass, label, false, state.photoURL);
       playerRig.root.position.set(worldState.player.x, worldState.player.y, worldState.player.z);
       if (state.isSpectating) {
         setRigSemiTransparent(playerRig, true, 0.22);
@@ -5321,7 +5555,7 @@
         });
       }
 
-      const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false });
       for (let c = 0; c < 22; c++) {
         const cg = new THREE.Group();
         const b1 = new THREE.Mesh(new THREE.BoxGeometry(7.5, 1.8, 4.2), cloudMat);
@@ -5574,7 +5808,7 @@
         lineM.position.set(idx === 2 ? -0.10 : 0, 1.46 - ly, 0.14);
         signGrp.add(lineM);
       });
-      const signUi = createOverheadUI("告示牌", false);
+      const signUi = createOverheadUI("玩家問題回報", false);
       if (signUi.uiGroup.children[1]) signUi.uiGroup.children[1].visible = false;
       signUi.uiGroup.position.set(0, 2.55, 0);
       signGrp.add(signPost, signBase, signBoard, signRoof, signPaper, signPin, signUi.uiGroup);
@@ -5817,10 +6051,11 @@
           const isSelfOrSameDevice = (p.uid === currentUid) || (auth?.currentUser?.uid && p.uid === auth.currentUser.uid) || (p.deviceId && p.deviceId === state.deviceId);
           if (!isSelfOrSameDevice && !p.offline && p.status !== "對戰中" && p.status !== "觀戰中" && !worldState.lobbyAvatars[p.uid]) {
             const label = p.nickname || "玩家";
-            const rig = buildArticulatedCharacter(p.classId || "warrior", label);
+            const pPhoto = p.photoURL || null;
+            const rig = buildArticulatedCharacter(p.classId || "warrior", label, false, pPhoto);
             rig.root.position.set(p.x || 0, p.y || 0, p.z || 0);
             scene.add(rig.root);
-            worldState.lobbyAvatars[p.uid] = { rig, classId: p.classId || "warrior", label, targetX: p.x || 0, targetY: p.y || 0, targetZ: p.z || 0, facing: p.facing || 0, isMoving: false, grounded: true, animTime: 0, data: p };
+            worldState.lobbyAvatars[p.uid] = { rig, classId: p.classId || "warrior", label, photoUrl: pPhoto, targetX: p.x || 0, targetY: p.y || 0, targetZ: p.z || 0, facing: p.facing || 0, isMoving: false, grounded: true, animTime: 0, data: p };
           }
         });
       }
@@ -6246,25 +6481,37 @@
             <div class="space-y-2.5">
               <div class="text-xs text-slate-400">可在大廳「玩家戰鬥設定」隨時切換職業與初始流派：</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div class="bg-slate-950/75 border border-amber-500/40 rounded-xl p-3 space-y-1">
-                  <div class="font-black text-amber-300 text-sm">🛡️ 戰士</div>
-                  <div class="text-[11px] text-cyan-200 font-mono">HP 150｜移速 8.0｜暴擊 8%｜吸取 3.5m</div>
-                  <p class="text-xs text-slate-300">近距離（5.5m 內）傷害提升 <strong class="text-white">1.25 倍</strong>。主動技 <strong class="text-amber-200">[E] 旋風水桶斬</strong>（冷卻 6 秒）：高速衝鋒並獲得護盾，擊退周圍怪物。</p>
+                <div class="bg-slate-950/75 border border-amber-500/40 rounded-xl p-3 flex items-center gap-3">
+                  <canvas class="guide-3d-canvas w-20 h-20 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="160" height="160" data-model-kind="class" data-model-id="warrior"></canvas>
+                  <div class="space-y-1 min-w-0">
+                    <div class="font-black text-amber-300 text-sm">🛡️ 戰士</div>
+                    <div class="text-[11px] text-cyan-200 font-mono">HP 150｜移速 8.0｜暴擊 8%｜吸取 3.5m</div>
+                    <p class="text-xs text-slate-300">近距離（5.5m 內）傷害提升 <strong class="text-white">1.25 倍</strong>。主動技 <strong class="text-amber-200">[E] 旋風水桶斬</strong>（冷卻 6 秒）：高速衝鋒並獲得護盾，擊退周圍怪物。</p>
+                  </div>
                 </div>
-                <div class="bg-slate-950/75 border border-emerald-500/40 rounded-xl p-3 space-y-1">
-                  <div class="font-black text-emerald-300 text-sm">🏹 弓箭手</div>
-                  <div class="text-[11px] text-cyan-200 font-mono">HP 100｜移速 9.6｜CD -5%｜暴擊 12%｜吸取 3.8m</div>
-                  <p class="text-xs text-slate-300">全職業最高基礎移速且彈幕速度 <strong class="text-white">+30%</strong>。主動技 <strong class="text-emerald-200">[E] 後跳吃宵夜</strong>（冷卻 5 秒）：後跳拉開距離並回復生命，箭風擊退敵人。</p>
+                <div class="bg-slate-950/75 border border-emerald-500/40 rounded-xl p-3 flex items-center gap-3">
+                  <canvas class="guide-3d-canvas w-20 h-20 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="160" height="160" data-model-kind="class" data-model-id="archer"></canvas>
+                  <div class="space-y-1 min-w-0">
+                    <div class="font-black text-emerald-300 text-sm">🏹 弓箭手</div>
+                    <div class="text-[11px] text-cyan-200 font-mono">HP 100｜移速 9.6｜CD -5%｜暴擊 12%｜吸取 3.8m</div>
+                    <p class="text-xs text-slate-300">全職業最高基礎移速且彈幕速度 <strong class="text-white">+30%</strong>。主動技 <strong class="text-emerald-200">[E] 後跳吃宵夜</strong>（冷卻 5 秒）：後跳拉開距離並回復生命，箭風擊退敵人。</p>
+                  </div>
                 </div>
-                <div class="bg-slate-950/75 border border-purple-500/40 rounded-xl p-3 space-y-1">
-                  <div class="font-black text-purple-300 text-sm">🔮 法師</div>
-                  <div class="text-[11px] text-cyan-200 font-mono">HP 90｜移速 8.2｜CD -22%｜暴擊 10%｜吸取 6.0m</div>
-                  <p class="text-xs text-slate-300">擁有最高技能冷卻縮減與超大經驗吸收範圍。主動技 <strong class="text-purple-200">[E] 課金閃現</strong>（冷卻 5.5 秒）：瞬間傳送閃現並以奧術衝擊波擊退怪物。</p>
+                <div class="bg-slate-950/75 border border-purple-500/40 rounded-xl p-3 flex items-center gap-3">
+                  <canvas class="guide-3d-canvas w-20 h-20 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="160" height="160" data-model-kind="class" data-model-id="mage"></canvas>
+                  <div class="space-y-1 min-w-0">
+                    <div class="font-black text-purple-300 text-sm">🔮 法師</div>
+                    <div class="text-[11px] text-cyan-200 font-mono">HP 90｜移速 8.2｜CD -22%｜暴擊 10%｜吸取 6.0m</div>
+                    <p class="text-xs text-slate-300">擁有最高技能冷卻縮減與超大經驗吸收範圍。主動技 <strong class="text-purple-200">[E] 課金閃現</strong>（冷卻 5.5 秒）：瞬間傳送閃現並以奧術衝擊波擊退怪物。</p>
+                  </div>
                 </div>
-                <div class="bg-slate-950/75 border border-rose-500/40 rounded-xl p-3 space-y-1">
-                  <div class="font-black text-rose-300 text-sm">🗡️ 盜賊</div>
-                  <div class="text-[11px] text-cyan-200 font-mono">HP 95｜移速 9.2｜CD -10%｜暴擊 28%｜吸取 3.6m</div>
-                  <p class="text-xs text-slate-300">超高暴擊率且每次擊殺敵人回復 <strong class="text-white">3 HP</strong>。主動技 <strong class="text-rose-200">[E] 幫我撐十秒</strong>（冷卻 7 秒）：煙霧隱身加速並斬擊擊退敵人。</p>
+                <div class="bg-slate-950/75 border border-rose-500/40 rounded-xl p-3 flex items-center gap-3">
+                  <canvas class="guide-3d-canvas w-20 h-20 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="160" height="160" data-model-kind="class" data-model-id="rogue"></canvas>
+                  <div class="space-y-1 min-w-0">
+                    <div class="font-black text-rose-300 text-sm">🗡️ 盜賊</div>
+                    <div class="text-[11px] text-cyan-200 font-mono">HP 95｜移速 9.2｜CD -10%｜暴擊 28%｜吸取 3.6m</div>
+                    <p class="text-xs text-slate-300">超高暴擊率且每次擊殺敵人回復 <strong class="text-white">3 HP</strong>。主動技 <strong class="text-rose-200">[E] 幫我撐十秒</strong>（冷卻 7 秒）：煙霧隱身加速並斬擊擊退敵人。</p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -6316,29 +6563,47 @@
           label: "👾 敵人種類",
           render: () => `
             <div class="space-y-2">
-              <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
-                <div class="font-black text-cyan-300">🟦 史萊姆 <span class="text-[11px] text-slate-400 font-mono">HP 25｜移速 4.0｜傷害 10｜XP 2</span></div>
-                <p class="text-xs text-slate-300 mt-0.5">不知道為什麼出現的異世界經典怪物</p>
+              <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="enemy" data-model-id="slime"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-cyan-300">🟦 史萊姆 <span class="text-[11px] text-slate-400 font-mono">HP 25｜移速 4.0｜傷害 10｜XP 2</span></div>
+                  <p class="text-xs text-slate-300 mt-0.5">不知道為什麼出現的異世界經典怪物</p>
+                </div>
               </div>
-              <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
-                <div class="font-black text-lime-300">👺 醜哥布林 <span class="text-[11px] text-slate-400 font-mono">HP 42｜移速 5.2｜傷害 10｜XP 4</span></div>
-                <p class="text-xs text-slate-300 mt-0.5">由醜男進化而來的邪惡怪物 不過也有好的分支 但是都在山洞裡 哥布林一起 強大</p>
+              <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="enemy" data-model-id="goblin"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-lime-300">👺 醜哥布林 <span class="text-[11px] text-slate-400 font-mono">HP 42｜移速 5.2｜傷害 10｜XP 4</span></div>
+                  <p class="text-xs text-slate-300 mt-0.5">由醜男進化而來的邪惡怪物 不過也有好的分支 但是都在山洞裡 哥布林一起 強大</p>
+                </div>
               </div>
-              <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
-                <div class="font-black text-slate-200">🗿 酸民肥宅 <span class="text-[11px] text-slate-400 font-mono">HP 115｜移速 2.7｜傷害 18｜XP 12</span></div>
-                <p class="text-xs text-slate-300 mt-0.5">原本只是一般的肥宅 但因為人生不如意 開始變得又臭又酸 還不洗澡 好的肥宅都在房間裡</p>
+              <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="enemy" data-model-id="golem"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-slate-200">🗿 酸民肥宅 <span class="text-[11px] text-slate-400 font-mono">HP 115｜移速 2.7｜傷害 18｜XP 12</span></div>
+                  <p class="text-xs text-slate-300 mt-0.5">原本只是一般的肥宅 但因為人生不如意 開始變得又臭又酸 還不洗澡 好的肥宅都在房間裡</p>
+                </div>
               </div>
-              <div class="bg-slate-950/70 border border-sky-500/40 rounded-xl p-2.5">
-                <div class="font-black text-sky-300">🥤 飛機杯子 <span class="text-[11px] text-slate-400 font-mono">58秒後登場｜HP 65｜移速 3.8｜傷害 12｜XP 8</span></div>
-                <p class="text-xs text-slate-300 mt-0.5">飛機杯子是肥宅愛用的杯子 承受了肥宅的慾望 導致異變成怪物 會從空中發射"噓"彈 生存滿3分鐘後會進化為紅色追蹤"噓"彈</p>
+              <div class="bg-slate-950/70 border border-sky-500/40 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="enemy" data-model-id="cup"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-sky-300">🥤 飛機杯子 <span class="text-[11px] text-slate-400 font-mono">58秒後登場｜HP 65｜移速 3.8｜傷害 12｜XP 8</span></div>
+                  <p class="text-xs text-slate-300 mt-0.5">飛機杯子是肥宅愛用的杯子 承受了肥宅的慾望 導致異變成怪物 會從空中發射"噓"彈 生存滿3分鐘後會進化為紅色追蹤"噓"彈</p>
+                </div>
               </div>
-              <div class="bg-slate-950/70 border border-amber-500/40 rounded-xl p-2.5">
-                <div class="font-black text-amber-300">💥 巨大化怪物（巨大 史萊姆 / 巨大 醜哥布林 / 巨大 酸民肥宅）</div>
-                <p class="text-xs text-slate-300 mt-0.5">每 30 秒登場一次，數值與獎勵皆為一般怪物的 2^N 倍，擊敗後必掉落發光寶箱，開啟可獲得大量分數與免費升級。</p>
+              <div class="bg-slate-950/70 border border-amber-500/40 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="enemy" data-model-id="giant"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-amber-300">💥 巨大化怪物（巨大 史萊姆 / 巨大 醜哥布林 / 巨大 酸民肥宅）</div>
+                  <p class="text-xs text-slate-300 mt-0.5">每 30 秒登場一次，數值與獎勵皆為一般怪物的 2^N 倍，擊敗後必掉落發光寶箱，開啟可獲得大量分數與免費升級。</p>
+                </div>
               </div>
-              <div class="bg-slate-950/70 border border-rose-500/40 rounded-xl p-2.5">
-                <div class="font-black text-rose-300">🔪 楓之谷殺人魔 <span class="text-[11px] text-slate-400 font-mono">HP 260+｜移速 6.4｜傷害 22</span></div>
-                <p class="text-xs text-slate-300 mt-0.5">觸發輪迴碑石後出現的高速刺客，手持沾血長刀緊追玩家，擊敗可獲得大量經驗球與高倍率寶箱。</p>
+              <div class="bg-slate-950/70 border border-rose-500/40 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="enemy" data-model-id="killer"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-rose-300">🔪 楓之谷殺人魔 <span class="text-[11px] text-slate-400 font-mono">HP 260+｜移速 6.4｜傷害 22</span></div>
+                  <p class="text-xs text-slate-300 mt-0.5">觸發輪迴碑石後出現的高速刺客，手持沾血長刀緊追玩家，擊敗可獲得大量經驗球與高倍率寶箱。</p>
+                </div>
               </div>
             </div>
           `
@@ -6348,29 +6613,47 @@
           label: "🎲 隨機事件",
           render: () => `
             <div class="space-y-2">
-              <div class="bg-slate-950/70 border border-emerald-500/35 rounded-xl p-2.5">
-                <div class="font-black text-emerald-300">🗑️ 霸主的子母車（60 秒後隨機出現）</div>
-                <p class="text-xs text-slate-300 mt-0.5">碰觸綠色子母車會隨機觸發 3 種效果：🍞 好吃的麵包（HP +50）、🍲 霸主的料理（HP -40）、🩲 霸主的內衣褲太緊了（緩速 1 秒）。</p>
+              <div class="bg-slate-950/70 border border-emerald-500/35 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="event" data-model-id="car"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-emerald-300">🗑️ 霸主的子母車（60 秒後隨機出現）</div>
+                  <p class="text-xs text-slate-300 mt-0.5">碰觸綠色子母車會隨機觸發 3 種效果：🍞 好吃的麵包（HP +50）、🍲 霸主的料理（HP -40）、🩲 霸主的內衣褲太緊了（緩速 1 秒）。</p>
+                </div>
               </div>
-              <div class="bg-slate-950/70 border border-cyan-500/35 rounded-xl p-2.5">
-                <div class="font-black text-cyan-300">🍺 邪惡東巴登場（120 秒後隨機出現）</div>
-                <p class="text-xs text-slate-300 mt-0.5">東巴會在場地上高速移動並沿途留下毒水灘，踩到會陷入緩速與持續扣血狀態。</p>
+              <div class="bg-slate-950/70 border border-cyan-500/35 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="event" data-model-id="tonpa"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-cyan-300">🍺 邪惡東巴登場（120 秒後隨機出現）</div>
+                  <p class="text-xs text-slate-300 mt-0.5">東巴會在場上移動 並沿路留下尿尿水漬 踩到會陷入緩速與持續扣血的狀態</p>
+                </div>
               </div>
-              <div class="bg-slate-950/70 border border-lime-500/40 rounded-xl p-2.5">
-                <div class="font-black text-lime-300">✈️ 黃仁勳偷渡顯卡空投</div>
-                <p class="text-xs text-slate-300 mt-0.5">運輸機飛過上空並空投「50 系顯卡」，撿到後因「生成幀功能」遊戲變更順暢，移動速度加快 5 秒！</p>
+              <div class="bg-slate-950/70 border border-lime-500/40 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="event" data-model-id="gpu"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-lime-300">✈️ 黃仁勳偷渡顯卡空投</div>
+                  <p class="text-xs text-slate-300 mt-0.5">運輸機飛過上空並空投「50 系顯卡」，撿到後因「生成幀功能」遊戲變更順暢，移動速度加快 5 秒！</p>
+                </div>
               </div>
-              <div class="bg-slate-950/70 border border-slate-400/40 rounded-xl p-2.5">
-                <div class="font-black text-white">🥟 棕色塵埃2包子攤</div>
-                <p class="text-xs text-slate-300 mt-0.5">碰觸地圖上的木質包子攤會回復 20 HP，並觸發持續 1.5 秒的白色聖光遮罩特效。</p>
+              <div class="bg-slate-950/70 border border-slate-400/40 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="event" data-model-id="baozi"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-white">🥟 棕色塵埃2包子攤</div>
+                  <p class="text-xs text-slate-300 mt-0.5">碰觸地圖上的木質包子攤會回復 20 HP，並觸發持續 1.5 秒的白色聖光遮罩特效。</p>
+                </div>
               </div>
-              <div class="bg-slate-950/70 border border-amber-500/45 rounded-xl p-2.5">
-                <div class="font-black text-amber-300">🗿 楓之谷「輪迴碑石」</div>
-                <p class="text-xs text-slate-300 mt-0.5">碰觸黑色金色符文石碑後，怪物生成速度加倍 10 秒，並同時召喚拿刀的「殺人魔」追擊玩家！</p>
+              <div class="bg-slate-950/70 border border-amber-500/45 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="event" data-model-id="totem"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-amber-300">🗿 楓之谷「輪迴碑石」</div>
+                  <p class="text-xs text-slate-300 mt-0.5">碰觸黑色金色符文石碑後，怪物生成速度加倍 10 秒，並同時召喚拿刀的「殺人魔」追擊玩家！</p>
+                </div>
               </div>
-              <div class="bg-slate-950/70 border border-sky-400/45 rounded-xl p-2.5">
-                <div class="font-black text-sky-300">🌀 通知加速環</div>
-                <p class="text-xs text-slate-300 mt-0.5">地圖上的通知加速環是場外世界中少數的正面地脈力量，玩家碰到時會進行短暫加速，觸發後須要等一段時間後才會恢復力量。</p>
+              <div class="bg-slate-950/70 border border-sky-400/45 rounded-xl p-2.5 flex items-center gap-3">
+                <canvas class="guide-3d-canvas w-16 h-16 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0" width="144" height="144" data-model-kind="event" data-model-id="boost"></canvas>
+                <div class="min-w-0">
+                  <div class="font-black text-sky-300">🌀 通知加速環</div>
+                  <p class="text-xs text-slate-300 mt-0.5">地圖上的通知加速環是場外世界中少數的正面地脈力量，玩家碰到時會進行短暫加速，觸發後須要等一段時間後才會恢復力量。</p>
+                </div>
               </div>
             </div>
           `
@@ -6398,7 +6681,294 @@
         });
         const activeCat = GUIDE_CATEGORIES.find(c => c.id === activeGuideTabId) || GUIDE_CATEGORIES[0];
         contentEl.innerHTML = activeCat.render();
+        startGuide3DPreviews();
       }
+
+      let guidePreviewState = {
+        renderer: null,
+        scene: null,
+        camera: null,
+        pivot: null,
+        rafId: null,
+        cache: {}
+      };
+
+      function buildGuidePreviewObject(kind, id) {
+        const key = `${kind}:${id}`;
+        if (guidePreviewState.cache[key]) return guidePreviewState.cache[key];
+
+        let obj = new THREE.Group();
+        if (kind === "class") {
+          const rig = buildArticulatedCharacter(id, "");
+          if (rig.uiGroup) rig.uiGroup.visible = false;
+          if (rig.shadow) rig.shadow.visible = false;
+          obj.add(rig.root);
+        } else if (kind === "enemy") {
+          const m = createMonsterMesh(id === "giant" ? "slime" : id, id === "giant");
+          m.group.traverse((ch) => {
+            if (ch.isSprite || (ch.geometry && ch.geometry.type === "PlaneGeometry")) {
+              ch.visible = false;
+            }
+          });
+          obj.add(m.group);
+        } else if (kind === "event") {
+          if (id === "car") {
+            const bodyMat = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+            const darkGreenMat = new THREE.MeshLambertMaterial({ color: 0x14532d });
+            const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.35, 1.45), bodyMat);
+            body.position.y = 0.85;
+            const lid = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.2, 1.56), darkGreenMat);
+            lid.position.y = 1.6;
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.12, 0.12), wheelMat);
+            bar.position.y = 1.25;
+            obj.add(body, lid, bar);
+            [[-0.75, -0.58], [0.75, -0.58], [-0.75, 0.58], [0.75, 0.58]].forEach(([wx, wz]) => {
+              const w = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 10), wheelMat);
+              w.rotation.x = Math.PI / 2;
+              w.position.set(wx, 0.22, wz);
+              obj.add(w);
+            });
+          } else if (id === "tonpa") {
+            const rig = buildEvilTonpaRig("");
+            if (rig.uiGroup) rig.uiGroup.visible = false;
+            if (rig.shadow) rig.shadow.visible = false;
+            obj.add(rig.root);
+          } else if (id === "gpu") {
+            const shroudMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.35 });
+            const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 });
+            const fanMat = new THREE.MeshStandardMaterial({ color: 0x76b900, emissive: 0x4ade80, emissiveIntensity: 0.85, roughness: 0.2 });
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.35, metalness: 0.7 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 0.74), shroudMat);
+            const topTrim = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 0.78), trimMat);
+            topTrim.position.y = 0.16;
+            const pcie = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.12), goldMat);
+            pcie.position.set(-0.1, -0.18, 0.3);
+            obj.add(body, topTrim, pcie);
+            [-0.44, 0, 0.44].forEach(fx => {
+              const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 10), fanMat);
+              fan.position.set(fx, 0.19, 0);
+              obj.add(fan);
+            });
+            obj.rotation.x = 0.45;
+          } else if (id === "baozi") {
+            const woodMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
+            const darkWoodMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+            const redMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+            const whiteMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc, emissive: 0xffffff, emissiveIntensity: 0.2 });
+            const bambooMat = new THREE.MeshLambertMaterial({ color: 0xd97706 });
+            const counter = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.92, 1.22), woodMat);
+            counter.position.set(0, 0.48, 0);
+            const counterTop = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.10, 1.32), darkWoodMat);
+            counterTop.position.set(0, 0.96, 0);
+            obj.add(counter, counterTop);
+            [[-0.92, -0.54], [0.92, -0.54], [-0.92, 0.54], [0.92, 0.54]].forEach(([px, pz]) => {
+              const pole = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.35, 0.10), darkWoodMat);
+              pole.position.set(px, 1.62, pz);
+              obj.add(pole);
+            });
+            const canopyBase = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.18, 1.48), whiteMat);
+            canopyBase.position.set(0, 2.30, 0);
+            obj.add(canopyBase);
+            [-0.74, 0, 0.74].forEach(sx => {
+              const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.20, 1.50), redMat);
+              stripe.position.set(sx, 2.31, 0);
+              obj.add(stripe);
+            });
+            [-0.45, 0.35].forEach((bx) => {
+              const steamer = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 10), bambooMat);
+              steamer.position.set(bx, 1.13, 0.05);
+              obj.add(steamer);
+              for (let bi = 0; bi < 3; bi++) {
+                const ang = (bi / 3) * Math.PI * 2;
+                const bun = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), whiteMat);
+                bun.position.set(bx + Math.cos(ang) * 0.12, 1.28, 0.05 + Math.sin(ang) * 0.12);
+                obj.add(bun);
+              }
+            });
+          } else if (id === "totem") {
+            const stoneMat = new THREE.MeshStandardMaterial({ color: 0x1e2028, roughness: 0.72, metalness: 0.15 });
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.65, metalness: 0.75, roughness: 0.25 });
+            const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.18, 0.62), stoneMat);
+            plinth.position.set(0, 0.09, 0);
+            const slab = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.98, 0.44), stoneMat);
+            slab.position.set(0, 1.12, 0);
+            const vBand = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.00, 0.48), goldMat);
+            vBand.position.set(0, 1.12, 0);
+            const hBand = new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.24, 0.48), goldMat);
+            hBand.position.set(0, 1.24, 0);
+            const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.52, 16), goldMat);
+            medallion.rotation.x = Math.PI / 2;
+            medallion.position.set(0, 1.24, 0);
+            obj.add(plinth, slab, vBand, hBand, medallion);
+          } else if (id === "boost") {
+            const outerRing = new THREE.Mesh(
+              new THREE.TorusGeometry(0.95, 0.14, 10, 28),
+              new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+            );
+            const innerRing = new THREE.Mesh(
+              new THREE.RingGeometry(0.52, 0.78, 24),
+              new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+            );
+            const core = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.32, 0),
+              new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.9 })
+            );
+            obj.add(outerRing, innerRing, core);
+            obj.rotation.x = 0.55;
+          }
+        }
+
+        // Normalize scale and center at origin
+        const wrapper = new THREE.Group();
+        wrapper.add(obj);
+        wrapper.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(wrapper);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        const maxDim = Math.max(size.x, size.y, size.z, 0.01);
+        const scale = 2.0 / maxDim;
+        obj.scale.multiplyScalar(scale);
+        obj.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+
+        guidePreviewState.cache[key] = wrapper;
+        return wrapper;
+      }
+
+      function stopGuide3DPreviews() {
+        if (guidePreviewState.rafId) {
+          cancelAnimationFrame(guidePreviewState.rafId);
+          guidePreviewState.rafId = null;
+        }
+      }
+
+      function startGuide3DPreviews() {
+        stopGuide3DPreviews();
+        const canvases = Array.from(document.querySelectorAll(".guide-3d-canvas"));
+        if (canvases.length === 0 || typeof THREE === "undefined") return;
+
+        if (!guidePreviewState.renderer) {
+          const r = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+          r.setSize(160, 160, false);
+          r.setPixelRatio(1);
+          const s = new THREE.Scene();
+          s.add(new THREE.AmbientLight(0xffffff, 1.05));
+          const dl = new THREE.DirectionalLight(0xffffff, 1.15);
+          dl.position.set(3, 5, 4);
+          s.add(dl);
+          const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 50);
+          cam.position.set(0, 1.25, 4.15);
+          cam.lookAt(0, 0, 0);
+          const pivot = new THREE.Group();
+          s.add(pivot);
+          guidePreviewState.renderer = r;
+          guidePreviewState.scene = s;
+          guidePreviewState.camera = cam;
+          guidePreviewState.pivot = pivot;
+        }
+
+        let angle = 0;
+        const renderLoop = () => {
+          const modal = document.getElementById("game-guide-modal");
+          if (!modal || modal.classList.contains("hidden")) {
+            stopGuide3DPreviews();
+            return;
+          }
+          const activeCanvases = document.querySelectorAll(".guide-3d-canvas");
+          if (activeCanvases.length === 0) {
+            stopGuide3DPreviews();
+            return;
+          }
+          angle += 0.012;
+          const { renderer: gr, scene: gs, camera: gc, pivot } = guidePreviewState;
+          activeCanvases.forEach((cvs) => {
+            const kind = cvs.getAttribute("data-model-kind");
+            const id = cvs.getAttribute("data-model-id");
+            const model = buildGuidePreviewObject(kind, id);
+            pivot.clear();
+            pivot.rotation.y = angle;
+            pivot.add(model);
+            gr.render(gs, gc);
+            const ctx2d = cvs.getContext("2d");
+            if (ctx2d) {
+              ctx2d.clearRect(0, 0, cvs.width, cvs.height);
+              ctx2d.drawImage(gr.domElement, 0, 0, cvs.width, cvs.height);
+            }
+          });
+          guidePreviewState.rafId = requestAnimationFrame(renderLoop);
+        };
+        guidePreviewState.rafId = requestAnimationFrame(renderLoop);
+      }
+
+      let combatPreviewRafId = null;
+      function stopCombat3DPreviews() {
+        if (combatPreviewRafId) {
+          cancelAnimationFrame(combatPreviewRafId);
+          combatPreviewRafId = null;
+        }
+      }
+      function ensurePreviewRenderer() {
+        if (!guidePreviewState.renderer) {
+          const r = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+          r.setSize(160, 160, false);
+          r.setPixelRatio(1);
+          const s = new THREE.Scene();
+          s.add(new THREE.AmbientLight(0xffffff, 1.05));
+          const dl = new THREE.DirectionalLight(0xffffff, 1.15);
+          dl.position.set(3, 5, 4);
+          s.add(dl);
+          const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 50);
+          cam.position.set(0, 1.25, 4.15);
+          cam.lookAt(0, 0, 0);
+          const pivot = new THREE.Group();
+          s.add(pivot);
+          guidePreviewState.renderer = r;
+          guidePreviewState.scene = s;
+          guidePreviewState.camera = cam;
+          guidePreviewState.pivot = pivot;
+        }
+      }
+      function startCombat3DPreviews() {
+        stopCombat3DPreviews();
+        if (typeof THREE === "undefined") return;
+        ensurePreviewRenderer();
+        let angle = 0;
+        const renderLoop = () => {
+          const modal = document.getElementById("combat-settings-modal");
+          if (!modal || modal.classList.contains("hidden")) {
+            stopCombat3DPreviews();
+            return;
+          }
+          const activeCanvases = document.querySelectorAll(".combat-3d-canvas");
+          if (activeCanvases.length === 0) {
+            stopCombat3DPreviews();
+            return;
+          }
+          angle += 0.012;
+          const { renderer: gr, scene: gs, camera: gc, pivot } = guidePreviewState;
+          activeCanvases.forEach((cvs) => {
+            const kind = cvs.getAttribute("data-model-kind");
+            const id = cvs.getAttribute("data-model-id");
+            const model = buildGuidePreviewObject(kind, id);
+            pivot.clear();
+            pivot.rotation.y = angle;
+            pivot.add(model);
+            gr.render(gs, gc);
+            const ctx2d = cvs.getContext("2d");
+            if (ctx2d) {
+              ctx2d.clearRect(0, 0, cvs.width, cvs.height);
+              ctx2d.drawImage(gr.domElement, 0, 0, cvs.width, cvs.height);
+            }
+          });
+          combatPreviewRafId = requestAnimationFrame(renderLoop);
+        };
+        combatPreviewRafId = requestAnimationFrame(renderLoop);
+      }
+
+      window.startCombat3DPreviews = startCombat3DPreviews;
+      window.stopCombat3DPreviews = stopCombat3DPreviews;
 
       function openGameGuideModal() {
         const xbPrompt = document.getElementById("xbox-interact-prompt");
@@ -6408,9 +6978,199 @@
         playSfx("skill");
       }
 
+      let remoteAnnouncementsList = [];
+      try {
+        const cachedAnn = localStorage.getItem("baha_announcements_cache");
+        if (cachedAnn) {
+          const parsedAnn = JSON.parse(cachedAnn);
+          if (Array.isArray(parsedAnn)) remoteAnnouncementsList = parsedAnn;
+        }
+      } catch (_) {}
+
+      function formatAnnouncementContent(raw) {
+        const escaped = escapeHtml(raw || "");
+        return escaped.replace(/https?:\/\/[^\s<>"'\u3000]+/g, (url) => {
+          const isImg = /^https?:\/\/.*\.(?:png|jpe?g|gif|webp|bmp|svg)(?:[?#].*)?$/i.test(url);
+          if (isImg) {
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-block my-1.5 max-w-full"><img src="${url}" alt="公告圖片" loading="lazy" referrerpolicy="no-referrer" class="max-w-full max-h-60 w-auto h-auto object-contain rounded-lg border border-slate-700/80 shadow-md hover:brightness-110 transition" /></a>`;
+          }
+          return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline hover:text-cyan-200 break-all">${url}</a>`;
+        });
+      }
+
+      function renderAnnouncementsModal() {
+        const listEl = document.getElementById("announcements-list");
+        const countBadge = document.getElementById("announcements-count-badge");
+        if (!listEl) return;
+        if (countBadge) countBadge.textContent = `${remoteAnnouncementsList.length} 則`;
+        if (remoteAnnouncementsList.length === 0) {
+          listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-8">目前尚無公告</div>`;
+          return;
+        }
+        listEl.innerHTML = "";
+        remoteAnnouncementsList.forEach(item => {
+          const card = document.createElement("div");
+          card.className = `rounded-xl p-3.5 border ${item.pinned ? "bg-slate-900/95 border-amber-400/60" : "bg-slate-900/80 border-slate-800"} flex flex-col gap-1.5 shrink-0`;
+          const ts = Number(item.updatedAt || item.createdAt || 0);
+          const dateStr = ts > 0 ? new Date(ts).toLocaleString("zh-TW", { hour12: false }) : "";
+          const tag = item.tag || "公告";
+          const tagCls = tag === "重要" || tag === "維護"
+            ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+            : tag === "活動"
+            ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+            : "bg-cyan-500/20 text-cyan-300 border-cyan-500/40";
+          card.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${item.pinned ? `<span class="text-[10px] font-black px-2 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/50">📌 置頂</span>` : ""}
+                <span class="text-[10px] font-black px-2 py-0.5 rounded border ${tagCls}">${escapeHtml(tag)}</span>
+                <span class="font-black text-white text-sm sm:text-base">${escapeHtml(item.title || "系統公告")}</span>
+              </div>
+              ${dateStr ? `<span class="text-[11px] font-mono text-slate-400 shrink-0">${escapeHtml(dateStr)}</span>` : ""}
+            </div>
+            <div class="text-xs sm:text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">${formatAnnouncementContent(item.content || "")}</div>
+          `;
+          listEl.appendChild(card);
+        });
+      }
+
+      window._applyRemoteAnnouncements = (rawMap) => {
+        const arr = Object.entries(rawMap || {})
+          .filter(([, v]) => v && typeof v === "object")
+          .map(([k, v]) => ({
+            id: String(v.id || k),
+            title: String(v.title || ""),
+            content: String(v.content || ""),
+            tag: String(v.tag || "公告"),
+            pinned: Boolean(v.pinned),
+            order: Number.isFinite(Number(v.order)) ? Number(v.order) : 999,
+            createdAt: Number(v.createdAt || 0),
+            updatedAt: Number(v.updatedAt || 0)
+          }))
+          .sort((a, b) => {
+            if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+            if (a.order !== b.order) return a.order - b.order;
+            return (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt);
+          });
+        remoteAnnouncementsList = arr;
+        try { localStorage.setItem("baha_announcements_cache", JSON.stringify(arr)); } catch (_) {}
+        const modal = document.getElementById("announcements-modal");
+        if (modal && !modal.classList.contains("hidden")) {
+          renderAnnouncementsModal();
+        }
+      };
+
+      const annBtn = document.getElementById("lobby-announcement-btn");
+      if (annBtn) {
+        annBtn.addEventListener("click", () => {
+          renderAnnouncementsModal();
+          document.getElementById("announcements-modal").classList.remove("hidden");
+          playSfx("skill");
+        });
+      }
+      const closeAnnModalBtn = document.getElementById("close-announcements-btn");
+      if (closeAnnModalBtn) {
+        closeAnnModalBtn.addEventListener("click", () => {
+          document.getElementById("announcements-modal").classList.add("hidden");
+        });
+      }
+      const annModalEl = document.getElementById("announcements-modal");
+      if (annModalEl) {
+        annModalEl.addEventListener("click", (e) => {
+          if (e.target && e.target.id === "announcements-modal") {
+            annModalEl.classList.add("hidden");
+          }
+        });
+      }
+
+      let remoteFeedbacksList = [];
+      function renderFeedbackList() {
+        const listEl = document.getElementById("feedback-list");
+        const countEl = document.getElementById("feedback-count-label");
+        if (!listEl) return;
+        if (countEl) countEl.textContent = `${remoteFeedbacksList.length} 則`;
+        if (remoteFeedbacksList.length === 0) {
+          listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">目前尚無玩家回報，歡迎成為第一位留言的玩家！</div>`;
+          return;
+        }
+        listEl.innerHTML = "";
+        remoteFeedbacksList.forEach(fb => {
+          const card = document.createElement("div");
+          card.className = "bg-slate-900/85 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5 shrink-0";
+          const ts = Number(fb.createdAt || 0);
+          const timeStr = ts > 0 ? new Date(ts).toLocaleString("zh-TW", { hour12: false }) : "";
+          const badgeCls = fb.type === "問題回報"
+            ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+            : fb.type === "遊戲意見"
+            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+            : "bg-cyan-500/20 text-cyan-300 border-cyan-500/40";
+          const shortUid = String(fb.uid || "").slice(0, 6);
+          card.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                ${renderAvatarTag(fb.photoURL, fb.nickname, "w-5 h-5")}
+                <span class="font-bold text-white truncate">${escapeHtml(fb.nickname || "玩家")}</span>
+                ${shortUid ? `<span class="text-[10px] font-mono text-slate-400" title="${escapeHtml(fb.uid)}">#${escapeHtml(shortUid)}</span>` : ""}
+                <span class="text-[10px] font-black px-2 py-0.5 rounded border ${badgeCls}">${escapeHtml(fb.type || "反饋")}</span>
+              </div>
+              ${timeStr ? `<span class="text-[10px] font-mono text-slate-400 shrink-0">${escapeHtml(timeStr)}</span>` : ""}
+            </div>
+            <div class="text-xs sm:text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">${escapeHtml(fb.content || "")}</div>
+          `;
+          listEl.appendChild(card);
+        });
+      }
+
+      window._applyRemoteFeedbacks = (rawMap) => {
+        remoteFeedbacksList = Object.entries(rawMap || {})
+          .filter(([, v]) => v && typeof v === "object" && v.content)
+          .map(([k, v]) => ({ id: k, ...v }))
+          .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        const modal = document.getElementById("sign-notice-modal");
+        if (modal && !modal.classList.contains("hidden")) {
+          renderFeedbackList();
+        }
+      };
+
+      const feedbackForm = document.getElementById("feedback-form");
+      if (feedbackForm) {
+        feedbackForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const typeEl = document.getElementById("feedback-type-select");
+          const contentEl = document.getElementById("feedback-content-input");
+          const submitBtn = document.getElementById("submit-feedback-btn");
+          const content = contentEl ? contentEl.value.trim() : "";
+          const fbType = typeEl ? typeEl.value : "問題回報";
+          if (!content) return;
+          if (!state.isOnline || !state.uid) {
+            showToast("目前為離線模式，無法送出回報", "error");
+            return;
+          }
+          if (submitBtn) submitBtn.disabled = true;
+          try {
+            await push(ref(db, "feedbacks"), {
+              uid: state.uid,
+              nickname: state.nickname || "玩家",
+              photoURL: state.photoURL || null,
+              type: fbType,
+              content,
+              createdAt: serverTimestamp()
+            });
+            if (contentEl) contentEl.value = "";
+            playSfx("levelup");
+            showToast("感謝你的反饋，已成功送出！", "success");
+          } catch (err) {
+            showToast("送出失敗，請檢查網路或資料庫規則", "error");
+          } finally {
+            if (submitBtn) submitBtn.disabled = false;
+          }
+        });
+      }
+
       function openSignNoticeModal() {
         const sPrompt = document.getElementById("sign-interact-prompt");
         if (sPrompt) sPrompt.classList.add("hidden");
+        renderFeedbackList();
         document.getElementById("sign-notice-modal").classList.remove("hidden");
         playSfx("skill");
       }
@@ -6440,6 +7200,7 @@
         openGameGuideModal();
       });
       const closeGameGuideAndAdvanceQuest = () => {
+        stopGuide3DPreviews();
         document.getElementById("game-guide-modal").classList.add("hidden");
         if (questsState.unlockedIds.includes("q2") && !questsState.completedIds.includes("q2")) {
           completeQuest("q2");
@@ -7051,18 +7812,19 @@
             : rpSpec
             ? `👁️ 觀戰 ${pData.nickname || "玩家"}`
             : `Lv.${pData.level || 1} ${pData.nickname || "隊友"}`;
-          if (!rp || rp.label !== label || rp.isOffline !== rpOffline || rp.isSpec !== rpSpec) {
+          const rpPhoto = pData.photoURL || null;
+          if (!rp || rp.label !== label || rp.isOffline !== rpOffline || rp.isSpec !== rpSpec || rp.photoUrl !== rpPhoto) {
             if (rp) {
               scene.remove(rp.rig.root);
               if (rp.blades) rp.blades.forEach(b => scene.remove(b));
             }
-            const rig = buildArticulatedCharacter(pData.classId || "warrior", label, rpOffline);
+            const rig = buildArticulatedCharacter(pData.classId || "warrior", label, rpOffline, rpPhoto);
             if (rpSpec) {
               setRigSemiTransparent(rig, true, 0.22);
               if (rig.uiGroup && rig.uiGroup.children[1]) rig.uiGroup.children[1].visible = false;
             }
             scene.add(rig.root);
-            rp = { uid, rig, data: pData, label, isOffline: rpOffline, isSpec: rpSpec, prevHp: pData.hp || 100, hitFlash: 0, blades: [], bladesLv: 0, prevX: pData.x || 0, prevZ: pData.z || 0, lastMoveAt: 0, animTime: 0 };
+            rp = { uid, rig, data: pData, label, isOffline: rpOffline, isSpec: rpSpec, photoUrl: rpPhoto, prevHp: pData.hp || 100, hitFlash: 0, blades: [], bladesLv: 0, prevX: pData.x || 0, prevZ: pData.z || 0, lastMoveAt: 0, animTime: 0 };
             worldState.remotePlayers[uid] = rp;
           } else {
             rp.uid = uid;
@@ -7240,7 +8002,7 @@
 
       document.getElementById("lobby-view").classList.add("hidden");
       document.getElementById("multiplayer-modal").classList.add("hidden");
-      document.getElementById("combat-settings-modal").classList.add("hidden");
+      if (typeof closeCombatSettingsModal === "function") closeCombatSettingsModal(); else document.getElementById("combat-settings-modal").classList.add("hidden");
       document.getElementById("room-lobby-modal").classList.add("hidden");
       document.getElementById("game-view").classList.remove("hidden");
       document.getElementById("gameover-modal").classList.add("hidden");
@@ -7319,6 +8081,7 @@
         recordSoloSurvivalEntry({
           uid: state.uid || "local",
           nickname: state.nickname,
+          photoURL: state.photoURL || null,
           rank: rank.name,
           survivalTime: Number(worldState.elapsed.toFixed(1)),
           kills: p.kills,
@@ -8383,6 +9146,7 @@
         const lbEntry = {
           uid: state.uid || "local",
           nickname: state.nickname,
+          photoURL: state.photoURL || null,
           rank: rank.name,
           survivalTime: Number(worldState.elapsed.toFixed(1)),
           kills: p.kills,
@@ -10389,6 +11153,25 @@
       }
 
       renderer.render(scene, camera);
+      if (state.showFps) {
+        window._fpsFrameCount = (window._fpsFrameCount || 0) + 1;
+        if (!window._fpsLastSampleAt) window._fpsLastSampleAt = now;
+        const elapsedFpsMs = now - window._fpsLastSampleAt;
+        if (elapsedFpsMs >= 350) {
+          const fpsVal = Math.round((window._fpsFrameCount * 1000) / elapsedFpsMs);
+          window._fpsFrameCount = 0;
+          window._fpsLastSampleAt = now;
+          const fpsTextEl = document.getElementById("fps-value-text");
+          const fpsDotEl = document.getElementById("fps-dot");
+          if (fpsTextEl) {
+            fpsTextEl.textContent = `FPS: ${fpsVal}`;
+            fpsTextEl.className = `text-xs font-mono font-black ${fpsVal >= 50 ? "text-emerald-300" : fpsVal >= 30 ? "text-amber-300" : "text-rose-300"}`;
+          }
+          if (fpsDotEl) {
+            fpsDotEl.className = `w-2 h-2 rounded-full ${fpsVal >= 50 ? "bg-emerald-400" : fpsVal >= 30 ? "bg-amber-400" : "bg-rose-400"}`;
+          }
+        }
+      }
       requestAnimationFrame(worldTick);
     }
 
