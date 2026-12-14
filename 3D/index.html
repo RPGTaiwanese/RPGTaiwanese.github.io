@@ -178,7 +178,10 @@
       </div>
       <div id="quest-list-container" class="flex flex-col gap-2 max-h-52 overflow-y-auto scrollbar-thin"></div>
       <div id="quest-detail-box" class="hidden bg-slate-900/90 border border-amber-500/40 rounded-xl p-3.5 flex flex-col gap-1.5">
-        <div class="text-xs font-extrabold text-amber-300">任務說明</div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-extrabold text-amber-300">任務說明</div>
+          <div id="quest-detail-reward" class="text-xs font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">獎勵：0 積分</div>
+        </div>
         <div id="quest-detail-title" class="text-sm font-black text-white"></div>
         <div id="quest-detail-desc" class="text-sm text-slate-200 leading-relaxed"></div>
       </div>
@@ -613,22 +616,6 @@
     </div>
   </div>
 
-  <!-- GUEST ANNOUNCEMENT MODAL -->
-  <div id="guest-announcement-modal" class="hidden fixed inset-0 z-50 bg-slate-950/35 flex items-center justify-center p-4">
-    <div class="voxel-card relative rounded-2xl p-6 max-w-md w-full border-2 border-cyan-400 shadow-2xl flex flex-col gap-3">
-      <button id="close-announcement-btn" type="button" aria-label="關閉公告" class="voxel-btn absolute top-3.5 right-3.5 w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 border border-slate-600 text-slate-200 hover:text-white font-black text-base flex items-center justify-center leading-none">✕</button>
-      <h3 class="text-xl font-black text-amber-300 pr-8">📢 遊戲開服公告</h3>
-      <div class="bg-slate-900/85 border border-slate-700/80 rounded-xl p-4 text-sm sm:text-[15px] text-slate-100 leading-relaxed flex flex-col gap-2">
-        <p class="font-extrabold text-cyan-300">開服日期：2026 年 12 月 13 日</p>
-        <p>感謝大家對本遊戲的支持與遊玩！</p>
-        <p>本遊戲將於 <span class="font-bold text-amber-300">2026/12/13</span> 正式開服，歡迎大家前來噓！</p>
-        <p class="font-bold text-emerald-300">開發團隊：鬧爆工作室</p>
-        <p class="font-bold text-cyan-200">支持哈哈姆特，恭喜你啊！</p>
-        <p class="text-amber-200 font-semibold">大家遊玩愉快！</p>
-      </div>
-    </div>
-  </div>
-
   <!-- GAME HUD VIEW -->
   <div id="game-view" class="hidden fixed inset-0 z-20 pointer-events-none">
     <!-- White Holy Light Screen Overlay (1.5s) -->
@@ -899,7 +886,6 @@
       })(),
       isOnline: false,
       isAnonymous: true,
-      announcementShown: false,
       nickname: (() => {
         try {
           const saved = (localStorage.getItem("baha_nickname_local") || "").trim();
@@ -2541,12 +2527,6 @@
       document.getElementById("close-invite-modal-btn").addEventListener("click", () => {
         document.getElementById("invite-modal").classList.add("hidden");
       });
-      const closeAnnBtn = document.getElementById("close-announcement-btn");
-      if (closeAnnBtn) {
-        closeAnnBtn.addEventListener("click", () => {
-          document.getElementById("guest-announcement-modal").classList.add("hidden");
-        });
-      }
       document.getElementById("invite-accept-btn").addEventListener("click", () => {
         const inv = state.pendingInvite;
         document.getElementById("invite-banner").classList.add("hidden");
@@ -2635,6 +2615,15 @@
     // 5. FIREBASE AUTH, BEFOREUNLOAD CLEANUP & ROOM WAITING LOBBY
     // =========================================================================
     let roomMetaUnsub = null;
+    let serverTimeOffsetMs = 0;
+    let cachedIdToken = null;
+    function refreshCachedIdToken() {
+      try {
+        if (auth && auth.currentUser && typeof auth.currentUser.getIdToken === "function") {
+          auth.currentUser.getIdToken().then(tok => { if (tok) cachedIdToken = tok; }).catch(() => {});
+        }
+      } catch (_) {}
+    }
 
     // Delete player cleanly when closing the webpage (beforeunload + onDisconnect)
     function cleanupPresenceOnClose() {
@@ -2646,10 +2635,13 @@
       }
       try {
         const base = firebaseConfig.databaseURL;
-        fetch(`${base}/lobby/players/${state.uid}.json`, { method: "DELETE", keepalive: true }).catch(() => {});
-        fetch(`${base}/rooms/${state.roomId}/players/${state.uid}.json`, { method: "DELETE", keepalive: true }).catch(() => {});
-        if (state.inRoomLobby) {
-          fetch(`${base}/rooms_meta/${state.roomId}/members/${state.uid}.json`, { method: "DELETE", keepalive: true }).catch(() => {});
+        const authQs = cachedIdToken ? `?auth=${encodeURIComponent(cachedIdToken)}` : "";
+        fetch(`${base}/lobby/players/${state.uid}.json${authQs}`, { method: "DELETE", keepalive: true }).catch(() => {});
+        if (state.roomId) {
+          fetch(`${base}/rooms/${state.roomId}/players/${state.uid}.json${authQs}`, { method: "DELETE", keepalive: true }).catch(() => {});
+          if (state.inRoomLobby) {
+            fetch(`${base}/rooms_meta/${state.roomId}/members/${state.uid}.json${authQs}`, { method: "DELETE", keepalive: true }).catch(() => {});
+          }
         }
       } catch (_) {}
     }
@@ -2724,18 +2716,9 @@
       } catch (_) {}
     }
 
-    function showGuestAnnouncementIfNeeded() {
-      if (state.isAnonymous && !state.announcementShown) {
-        state.announcementShown = true;
-        const modal = document.getElementById("guest-announcement-modal");
-        if (modal) modal.classList.remove("hidden");
-      }
-    }
-
     async function loadOrInitUserProfile(user) {
       state.uid = user.uid;
       state.isAnonymous = user.isAnonymous;
-      showGuestAnnouncementIfNeeded();
       try {
         const snap = await get(ref(db, `users/${user.uid}`));
         if (snap.exists()) {
@@ -2793,6 +2776,7 @@
         showToast("Google 帳號綁定成功！已保留目前牌位與積分。", "success");
       } catch (err) {
         if (err.code === "auth/credential-already-in-use") {
+          window._linkingGoogleInProgress = true;
           try {
             const cred = GoogleAuthProvider.credentialFromError(err);
             try { await set(ref(db, `lobby/players/${anonUid}`), null); } catch (_) {}
@@ -2802,6 +2786,11 @@
             }
             const userCred = await signInWithCredential(auth, cred);
             const gUser = userCred.user;
+            state.uid = gUser.uid;
+            if (worldState.lobbyAvatars[gUser.uid]) {
+              scene.remove(worldState.lobbyAvatars[gUser.uid].rig.root);
+              delete worldState.lobbyAvatars[gUser.uid];
+            }
             const gSnap = await get(ref(db, `users/${gUser.uid}`));
             const existingScore = gSnap.exists() ? Number(gSnap.val().totalScore || 0) : 0;
             state.totalScore = Math.max(existingScore, anonScore);
@@ -2822,6 +2811,8 @@
             showToast(`已登入既有 Google 帳號並繼承最高牌位 (${getRankByScore(state.totalScore).name})！`, "success");
           } catch (mergeErr) {
             showToast("合併帳號失敗：" + mergeErr.message, "error");
+          } finally {
+            window._linkingGoogleInProgress = false;
           }
         } else if (err.code !== "auth/popup-closed-by-user") {
           showToast("綁定失敗：" + err.message, "error");
@@ -3293,10 +3284,10 @@
       }
       const rawPlayers = Array.isArray(val) ? val.filter(p => p && p.uid) : Object.values(val || {}).filter(p => p && p.uid);
       const players = [];
-      const nowClient = Date.now();
+      const nowServer = Date.now() + serverTimeOffsetMs;
       rawPlayers.forEach(p => {
-        const ageMs = typeof p.lastSeen === "number" ? (nowClient - p.lastSeen) : 999999;
-        const isStale = !p.lastSeen || (ageMs > 120000);
+        const ageMs = typeof p.lastSeen === "number" ? (nowServer - p.lastSeen) : 999999;
+        const isStale = !p.lastSeen || (ageMs > 35000);
         if (p.uid !== currentUid && (p.offline || isStale || (p.deviceId && p.deviceId === state.deviceId))) {
           if (state.isOnline) set(ref(db, `lobby/players/${p.uid}`), null).catch(() => {});
           return;
@@ -3309,7 +3300,11 @@
 
       const activeLobbyUids = new Set();
       players.forEach(p => {
-        const isMe = p.uid === currentUid;
+        const isMe = (p.uid === currentUid) || (auth?.currentUser?.uid && p.uid === auth.currentUser.uid) || (p.deviceId && p.deviceId === state.deviceId);
+        if (isMe && worldState.lobbyAvatars[p.uid]) {
+          if (scene) scene.remove(worldState.lobbyAvatars[p.uid].rig.root);
+          delete worldState.lobbyAvatars[p.uid];
+        }
         if (listEl) {
           const div = document.createElement("div");
           div.className = "flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-lg px-2 py-1 gap-1.5";
@@ -3371,9 +3366,14 @@
 
       const getCurrentPresenceLabel = () => state.inGame ? (state.isSpectating ? "觀戰中" : "對戰中") : "大廳";
 
+      onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
+        serverTimeOffsetMs = Number(snap.val() || 0);
+      });
+
       // Re-register onDisconnect & full presence whenever Firebase reconnects (e.g. after idle/sleep)
       onValue(ref(db, ".info/connected"), (snap) => {
         if (snap.val() === true && state.isOnline && state.uid) {
+          refreshCachedIdToken();
           updateLobbyPresence(getCurrentPresenceLabel());
         }
       });
@@ -3381,6 +3381,7 @@
       // Restore full presence immediately when returning to tab or waking from mobile bfcache
       const restorePresenceOnWake = () => {
         if (!document.hidden && state.isOnline && state.uid) {
+          refreshCachedIdToken();
           updateLobbyPresence(getCurrentPresenceLabel());
         }
       };
@@ -3388,10 +3389,12 @@
       window.addEventListener("focus", restorePresenceOnWake);
       window.addEventListener("pageshow", restorePresenceOnWake);
 
-      // Periodic heartbeat + safe cleanup of truly stale players (120s timeout using serverTimestamp)
+      // Periodic heartbeat (10s) + cleanup of stale/offline players (35s timeout using serverTimeOffset)
+      refreshCachedIdToken();
       if (!presenceSweepTimer) {
         presenceSweepTimer = setInterval(async () => {
           if (!state.isOnline || !state.uid) return;
+          refreshCachedIdToken();
           try {
             const snap = await get(ref(db, "lobby/players"));
             const allMap = snap.exists() ? (snap.val() || {}) : {};
@@ -3401,21 +3404,29 @@
             } else {
               await update(ref(db, `lobby/players/${state.uid}`), { lastSeen: serverTimestamp() });
             }
-            const now = Date.now();
+            const nowServer = Date.now() + serverTimeOffsetMs;
+            let removedAny = false;
             for (const [k, p] of Object.entries(allMap)) {
               if (!p || k === state.uid || p.uid === state.uid) continue;
               if (!p.uid) {
                 set(ref(db, `lobby/players/${k}`), null).catch(() => {});
+                delete allMap[k];
+                removedAny = true;
                 continue;
               }
-              const staleByTime = !p.lastSeen || (now - p.lastSeen > 120000);
+              const staleByTime = !p.lastSeen || (nowServer - p.lastSeen > 35000);
               const sameDeviceGhost = p.deviceId && p.deviceId === state.deviceId;
               if (p.offline || staleByTime || sameDeviceGhost) {
                 set(ref(db, `lobby/players/${p.uid}`), null).catch(() => {});
+                delete allMap[k];
+                removedAny = true;
               }
             }
+            if (removedAny) {
+              syncLobbyPlayersAndAvatars(allMap);
+            }
           } catch (_) {}
-        }, 20000);
+        }, 10000);
       }
 
       // Online Players (NO artificial timeout removal—only removed on actual beforeunload / onDisconnect!)
@@ -3456,6 +3467,12 @@
         const val = snap.val() || {};
         remoteSoloLeaderboardCache = Object.values(val);
         renderSoloLeaderboard(remoteSoloLeaderboardCache);
+      });
+
+      onValue(ref(db, "quests"), (snap) => {
+        if (typeof window._applyRemoteQuestDefs === "function") {
+          window._applyRemoteQuestDefs(snap.val() || {});
+        }
       });
 
       if (state.uid) {
@@ -3525,8 +3542,7 @@
             signInAnonymously(auth).catch(() => {
               state.isOnline = false;
               state.isAnonymous = true;
-              showGuestAnnouncementIfNeeded();
-              state.uid = "local-" + Math.floor(Math.random() * 100000);
+                      state.uid = "local-" + Math.floor(Math.random() * 100000);
               dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
               text.textContent = "單機模擬模式 (離線)";
               document.getElementById("online-count").textContent = "👥 線上 1 人";
@@ -3560,7 +3576,9 @@
         state.isOnline = true;
         dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
         text.textContent = user.isAnonymous ? "線上已連線 (遊客)" : "線上已連線 (Google)";
-        await loadOrInitUserProfile(user);
+        if (!window._linkingGoogleInProgress) {
+          await loadOrInitUserProfile(user);
+        }
         subscribeLobbyStreams();
       });
     }
@@ -5018,6 +5036,13 @@
     function rebuildPlayerCharacter() {
       if (!scene) return;
       if (playerRig) scene.remove(playerRig.root);
+      const selfUids = [state.uid, auth?.currentUser?.uid].filter(Boolean);
+      selfUids.forEach(suid => {
+        if (worldState.lobbyAvatars[suid]) {
+          scene.remove(worldState.lobbyAvatars[suid].rig.root);
+          delete worldState.lobbyAvatars[suid];
+        }
+      });
       const label = state.isSpectating
         ? `👁️ 觀戰 ${state.nickname}`
         : state.inGame
@@ -5789,7 +5814,8 @@
       if (state.isOnline && !state.inGame && state.lobbyPlayersList.length > 0) {
         state.lobbyPlayersList.forEach(p => {
           const currentUid = state.uid || auth?.currentUser?.uid;
-          if (p.uid !== currentUid && p.status !== "對戰中" && !worldState.lobbyAvatars[p.uid]) {
+          const isSelfOrSameDevice = (p.uid === currentUid) || (auth?.currentUser?.uid && p.uid === auth.currentUser.uid) || (p.deviceId && p.deviceId === state.deviceId);
+          if (!isSelfOrSameDevice && !p.offline && p.status !== "對戰中" && p.status !== "觀戰中" && !worldState.lobbyAvatars[p.uid]) {
             const label = p.nickname || "玩家";
             const rig = buildArticulatedCharacter(p.classId || "warrior", label);
             rig.root.position.set(p.x || 0, p.y || 0, p.z || 0);
@@ -5997,53 +6023,93 @@
         playSfx("skill");
       }
 
-      const QUEST_DEFS = {
-        q1: {
-          id: "q1",
-          title: "任務(一)進入名為巴哈姆特的異世界",
-          desc: "回覆了巴哈姆特場外的廢文 結果被傳送進入了異世界 乾我闢事（再與龍娘NPC對話以了解詳情）"
-        },
-        q2: {
-          id: "q2",
-          title: "任務(二)看遊戲說明",
-          desc: "前往電腦左側的 Xbox 360 手把「遊戲說明」，查看遊戲操作與規則說明"
-        },
-        q3: {
-          id: "q3",
-          title: "任務(三)開始單人遊戲",
-          desc: "選擇「單人牌位模式」並完整遊玩過一次單人遊戲，完成後可獲得 100 積分！"
+      let QUEST_DEFS = {};
+      try {
+        const cachedQuests = localStorage.getItem("baha_quest_defs_cache");
+        if (cachedQuests) {
+          const parsed = JSON.parse(cachedQuests);
+          if (parsed && typeof parsed === "object") QUEST_DEFS = parsed;
+        }
+      } catch (_) {}
+      const questsState = state.questsState;
+
+      window._applyRemoteQuestDefs = (rawMap) => {
+        const nextDefs = {};
+        if (rawMap && typeof rawMap === "object") {
+          Object.entries(rawMap).forEach(([key, val]) => {
+            if (!val || typeof val !== "object") return;
+            const id = String(val.id || key).trim();
+            if (!id) return;
+            nextDefs[id] = {
+              id,
+              title: String(val.title || id),
+              desc: String(val.desc || ""),
+              rewardPoints: Math.max(0, Math.floor(Number(val.rewardPoints) || 0)),
+              order: Number.isFinite(Number(val.order)) ? Number(val.order) : 999,
+              autoUnlock: Boolean(val.autoUnlock)
+            };
+          });
+        }
+        QUEST_DEFS = nextDefs;
+        try {
+          localStorage.setItem("baha_quest_defs_cache", JSON.stringify(QUEST_DEFS));
+        } catch (_) {}
+
+        let hasNewAutoUnlock = false;
+        Object.values(QUEST_DEFS).forEach(q => {
+          if (q.autoUnlock && !questsState.unlockedIds.includes(q.id)) {
+            questsState.unlockedIds.push(q.id);
+            hasNewAutoUnlock = true;
+          }
+        });
+        if (hasNewAutoUnlock) {
+          const dot = document.getElementById("lobby-quest-dot");
+          if (dot) dot.classList.remove("hidden");
+          syncUserProfile();
+        }
+        const modal = document.getElementById("quest-modal");
+        if (modal && !modal.classList.contains("hidden")) {
+          renderQuestModal();
         }
       };
-      const questsState = state.questsState;
 
       function renderQuestModal() {
         const listEl = document.getElementById("quest-list-container");
         const detailBox = document.getElementById("quest-detail-box");
         const detailTitle = document.getElementById("quest-detail-title");
         const detailDesc = document.getElementById("quest-detail-desc");
+        const detailReward = document.getElementById("quest-detail-reward");
         listEl.innerHTML = "";
 
-        if (questsState.unlockedIds.length === 0) {
+        const validIds = questsState.unlockedIds
+          .filter(qid => Boolean(QUEST_DEFS[qid]))
+          .sort((a, b) => (QUEST_DEFS[a]?.order ?? 999) - (QUEST_DEFS[b]?.order ?? 999));
+
+        if (validIds.length === 0) {
           listEl.innerHTML = `<div class="text-sm text-slate-400 text-center py-6">目前尚未接取任何任務，試著與電腦旁的龍娘NPC對話看看吧！</div>`;
           detailBox.classList.add("hidden");
           return;
         }
 
-        if (!questsState.selectedId || !questsState.unlockedIds.includes(questsState.selectedId)) {
-          questsState.selectedId = questsState.unlockedIds[0];
+        if (!questsState.selectedId || !validIds.includes(questsState.selectedId)) {
+          questsState.selectedId = validIds[0];
         }
 
-        questsState.unlockedIds.forEach(qid => {
+        validIds.forEach(qid => {
           const q = QUEST_DEFS[qid];
           if (!q) return;
           const isSel = questsState.selectedId === qid;
           const isDone = questsState.completedIds.includes(qid);
+          const pts = Math.max(0, Math.floor(Number(q.rewardPoints) || 0));
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = `voxel-card rounded-xl p-3 text-left flex items-center justify-between gap-2 ${isSel ? "voxel-selected" : ""}`;
           btn.innerHTML = `
             <span class="text-sm font-black ${isDone ? "text-emerald-300" : "text-amber-300"}">${isDone ? "✅ " : ""}${escapeHtml(q.title)}</span>
-            <span class="text-xs font-bold ${isDone ? "text-emerald-400" : "text-cyan-300"} shrink-0">${isDone ? "已完成" : (isSel ? "查看中 ▾" : "查看 ▸")}</span>
+            <span class="flex items-center gap-1.5 shrink-0">
+              ${pts > 0 ? `<span class="text-[11px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">+${pts} 積分</span>` : ""}
+              <span class="text-xs font-bold ${isDone ? "text-emerald-400" : "text-cyan-300"}">${isDone ? "已完成" : (isSel ? "查看中 ▾" : "查看 ▸")}</span>
+            </span>
           `;
           btn.addEventListener("click", () => {
             questsState.selectedId = qid;
@@ -6054,8 +6120,12 @@
 
         const cur = QUEST_DEFS[questsState.selectedId];
         if (cur) {
+          const pts = Math.max(0, Math.floor(Number(cur.rewardPoints) || 0));
           detailTitle.textContent = cur.title;
           detailDesc.textContent = cur.desc;
+          if (detailReward) {
+            detailReward.textContent = `獎勵：${pts} 積分`;
+          }
           detailBox.classList.remove("hidden");
         } else {
           detailBox.classList.add("hidden");
@@ -6083,27 +6153,28 @@
       }
 
       function completeQuest(qid, silent = false) {
-        if (!QUEST_DEFS[qid]) return false;
+        const q = QUEST_DEFS[qid];
+        if (!q) return false;
         if (!questsState.unlockedIds.includes(qid)) questsState.unlockedIds.push(qid);
         if (questsState.completedIds.includes(qid)) return false;
         questsState.completedIds.push(qid);
+        const rewardPts = Math.max(0, Math.floor(Number(q.rewardPoints) || 0));
+        if (rewardPts > 0) {
+          state.totalScore += rewardPts;
+          if (typeof updateProfileUI === "function") updateProfileUI();
+        }
         syncUserProfile();
         if (!silent) {
           playSfx("levelup");
-          showToast(`✅ 任務完成：${QUEST_DEFS[qid].title}`, "success");
+          const rewardTxt = rewardPts > 0 ? `（獲得 ${rewardPts} 積分！）` : "";
+          showToast(`✅ 任務完成：${q.title}${rewardTxt}`, "success");
         }
         return true;
       }
 
       window._completeSoloQuestIfActive = () => {
         if (questsState.unlockedIds.includes("q3") && !questsState.completedIds.includes("q3")) {
-          if (completeQuest("q3", true)) {
-            state.totalScore += 100;
-            updateProfileUI();
-            syncUserProfile();
-            playSfx("levelup");
-            showToast("🎉 任務完成：任務(三)開始單人遊戲！獲得 100 積分！", "success");
-          }
+          completeQuest("q3", false);
         }
       };
 
@@ -10352,8 +10423,7 @@
       } catch (_) {
         state.isOnline = false;
         state.isAnonymous = true;
-        showGuestAnnouncementIfNeeded();
-        state.uid = "local-" + Math.floor(Math.random() * 100000);
+          state.uid = "local-" + Math.floor(Math.random() * 100000);
         state.authReady = true;
         maybeRevealLobbyCharacters();
         document.getElementById("conn-dot").className = "w-2.5 h-2.5 rounded-full bg-amber-400";
