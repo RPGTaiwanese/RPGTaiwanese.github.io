@@ -71,6 +71,16 @@
       background: linear-gradient(120deg, #f43f5e, #f59e0b, #10b981, #06b6d4, #6366f1);
       background-size: 200% 200%;
     }
+    .silver-rainbow-btn {
+      background: linear-gradient(125deg, #cbd5e1, #f8fafc, #a5f3fc, #e9d5ff, #e2e8f0, #94a3b8);
+      background-size: 260% 260%;
+      animation: silverRainbowShift 4s ease infinite;
+    }
+    @keyframes silverRainbowShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
     .neon-blue-btn {
       background: linear-gradient(135deg, #00f0ff 0%, #0ea5e9 50%, #2563eb 100%);
       box-shadow: 0 0 18px rgba(0, 240, 255, 0.8), 0 0 34px rgba(14, 165, 233, 0.45), 0 4px 0 rgba(0, 0, 0, 0.45);
@@ -478,6 +488,19 @@
         </div>
       </section>
     </main>
+
+    <!-- 娛樂按鈕（打手槍 / 大便，僅限大廳娛樂使用） -->
+    <div id="lobby-action-widget" title="娛樂按鈕" class="fixed right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1 pointer-events-auto select-none">
+      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-900/80 border border-slate-600/80 text-slate-300">娛樂按鈕</span>
+      <button id="lobby-action-btn" type="button" title="娛樂按鈕" class="voxel-btn silver-rainbow-btn w-14 h-14 sm:w-16 sm:h-16 rounded-xl text-slate-900 font-black shadow-xl border-2 border-white/80 flex flex-col items-center justify-center gap-0.5 leading-none p-1">
+        <span id="lobby-action-icon" class="text-lg sm:text-xl">🔫</span>
+        <span id="lobby-action-title" class="text-[10px] sm:text-[11px] font-black">打手槍</span>
+        <span id="lobby-action-sub" class="text-[8px] sm:text-[9px] font-bold text-slate-700">點我</span>
+      </button>
+      <button id="lobby-action-switch-btn" type="button" title="切換娛樂按鈕模式" class="voxel-btn bg-slate-900/85 hover:bg-slate-800 border border-slate-600 text-slate-200 text-[10px] font-bold px-2 py-0.5 rounded-lg shadow whitespace-nowrap">
+        ⇄ 大便
+      </button>
+    </div>
 
     <!-- Bottom-Center Swipeable Mode Switcher (單人牌位模式 <-> 多人模式) -->
     <div id="bottom-mode-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-auto">
@@ -992,6 +1015,9 @@
       spectateTargetUid: null,
       spectateTargetName: "",
       lobbyPanelsHidden: false,
+      lobbyPistolActive: false,
+      lobbyActionMode: "pistol",
+      lobbyActionActive: false,
       onlinePlayersExpanded: true,
       sceneReady: false,
       authReady: false,
@@ -1636,6 +1662,70 @@
       document.getElementById("toggle-lobby-panels-btn").addEventListener("click", () => {
         openCombatSettingsModal();
       });
+
+      const actionBtnEl = document.getElementById("lobby-action-btn");
+      const actionIconEl = document.getElementById("lobby-action-icon");
+      const actionTitleEl = document.getElementById("lobby-action-title");
+      const actionSubEl = document.getElementById("lobby-action-sub");
+      const actionSwitchEl = document.getElementById("lobby-action-switch-btn");
+
+      window._updateLobbyPistolBtn = () => {
+        state.lobbyPistolActive = state.lobbyActionActive && state.lobbyActionMode === "pistol";
+        if (!actionBtnEl || !actionIconEl || !actionTitleEl || !actionSubEl || !actionSwitchEl) return;
+        const isPoop = state.lobbyActionMode === "poop";
+        actionIconEl.textContent = isPoop ? "💩" : "🔫";
+        actionTitleEl.textContent = isPoop ? "大便" : "打手槍";
+        if (state.lobbyActionActive) {
+          actionSubEl.textContent = "+1/秒";
+          actionBtnEl.className = "voxel-btn silver-rainbow-btn w-14 h-14 sm:w-16 sm:h-16 rounded-xl text-slate-900 font-black shadow-[0_0_18px_rgba(226,232,240,0.9)] border-2 border-cyan-300 ring-2 ring-white/90 flex flex-col items-center justify-center gap-0.5 leading-none p-1";
+        } else {
+          actionSubEl.textContent = "點我";
+          actionBtnEl.className = "voxel-btn silver-rainbow-btn w-14 h-14 sm:w-16 sm:h-16 rounded-xl text-slate-900 font-black shadow-xl border-2 border-white/80 flex flex-col items-center justify-center gap-0.5 leading-none p-1";
+        }
+        actionSwitchEl.textContent = isPoop ? "⇄ 打手槍" : "⇄ 大便";
+      };
+      window._updateLobbyPistolBtn();
+
+      if (actionBtnEl) {
+        actionBtnEl.addEventListener("click", () => {
+          if (state.inGame) return;
+          state.lobbyActionActive = !state.lobbyActionActive;
+          if (state.lobbyActionActive && state.lobbyActionMode === "poop") {
+            worldState._lastPoopPos = null;
+          }
+          window._updateLobbyPistolBtn();
+          if (state.isOnline && state.uid) {
+            update(ref(db, `lobby/players/${state.uid}`), {
+              actionActive: Boolean(state.lobbyActionActive),
+              actionMode: state.lobbyActionMode,
+              lastSeen: serverTimestamp()
+            }).catch(() => {});
+          }
+          if (state.lobbyActionActive) {
+            playSfx("skill");
+          } else {
+            syncUserProfile();
+          }
+        });
+      }
+      if (actionSwitchEl) {
+        actionSwitchEl.addEventListener("click", () => {
+          if (state.inGame) return;
+          state.lobbyActionMode = state.lobbyActionMode === "pistol" ? "poop" : "pistol";
+          if (state.lobbyActionActive && state.lobbyActionMode === "poop") {
+            worldState._lastPoopPos = null;
+          }
+          window._updateLobbyPistolBtn();
+          if (state.isOnline && state.uid) {
+            update(ref(db, `lobby/players/${state.uid}`), {
+              actionActive: Boolean(state.lobbyActionActive),
+              actionMode: state.lobbyActionMode,
+              lastSeen: serverTimestamp()
+            }).catch(() => {});
+          }
+          playSfx("skill");
+        });
+      }
 
       const toggleMute = () => {
         state.muted = !state.muted;
@@ -2350,15 +2440,45 @@
       }
 
       const stickerBar = document.getElementById("sticker-bar");
-      STICKERS.forEach(st => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.title = st.label;
-        btn.className = "voxel-btn flex items-center justify-center bg-slate-800/90 hover:bg-slate-700 border border-slate-700 p-1 rounded-lg";
-        btn.innerHTML = `<img src="${st.url}" alt="${st.label}" referrerpolicy="no-referrer" class="w-8 h-8 object-contain pointer-events-none" />`;
-        btn.addEventListener("click", () => sendChatMessage("", st.id));
-        stickerBar.appendChild(btn);
-      });
+      let stickersExpanded = false;
+      const renderStickerBar = () => {
+        if (!stickerBar || STICKERS.length === 0) return;
+        stickerBar.innerHTML = "";
+        if (!stickersExpanded) {
+          const first = STICKERS[0];
+          const toggleBtn = document.createElement("button");
+          toggleBtn.type = "button";
+          toggleBtn.title = "展開貼圖";
+          toggleBtn.className = "voxel-btn relative flex items-center gap-1 bg-slate-800/90 hover:bg-slate-700 border border-cyan-500/50 p-1 pr-1.5 rounded-lg";
+          toggleBtn.innerHTML = `<img src="${first.url}" alt="${first.label}" referrerpolicy="no-referrer" class="w-8 h-8 object-contain pointer-events-none" /><span class="text-[10px] font-black text-cyan-300">▾</span>`;
+          toggleBtn.addEventListener("click", () => {
+            stickersExpanded = true;
+            renderStickerBar();
+          });
+          stickerBar.appendChild(toggleBtn);
+          return;
+        }
+        STICKERS.forEach(st => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.title = st.label;
+          btn.className = "voxel-btn flex items-center justify-center bg-slate-800/90 hover:bg-slate-700 border border-slate-700 p-1 rounded-lg";
+          btn.innerHTML = `<img src="${st.url}" alt="${st.label}" referrerpolicy="no-referrer" class="w-8 h-8 object-contain pointer-events-none" />`;
+          btn.addEventListener("click", () => sendChatMessage("", st.id));
+          stickerBar.appendChild(btn);
+        });
+        const collapseBtn = document.createElement("button");
+        collapseBtn.type = "button";
+        collapseBtn.title = "收起貼圖";
+        collapseBtn.className = "voxel-btn flex items-center justify-center bg-slate-800/90 hover:bg-slate-700 border border-slate-600 px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300";
+        collapseBtn.textContent = "▴";
+        collapseBtn.addEventListener("click", () => {
+          stickersExpanded = false;
+          renderStickerBar();
+        });
+        stickerBar.appendChild(collapseBtn);
+      };
+      renderStickerBar();
 
       const DEFAULT_QUICK_TEXTS = ["尼好", "hi", "野", "一踏進這地方", "待組++"];
       let customQuickTexts = [];
@@ -2871,6 +2991,8 @@
           grounded: p.grounded,
           hp: Math.round(p.hp),
           maxHp: p.maxHp,
+          actionActive: !state.inGame && Boolean(state.lobbyActionActive),
+          actionMode: state.lobbyActionMode || "pistol",
           lastSeen: serverTimestamp()
         });
       } catch (_) {}
@@ -3543,6 +3665,8 @@
           lr.facing = p.facing || 0;
           lr.isMoving = !!p.isMoving;
           lr.grounded = p.grounded !== false;
+          lr.actionActive = Boolean(p.actionActive);
+          lr.actionMode = p.actionMode || "pistol";
           lr.data = p;
           updateRigHpBar(lr.rig, p.hp || 100, p.maxHp || 100);
         }
@@ -4144,6 +4268,15 @@
           addMicroVox(a, 0, -0.24, 0.94, 0.06, 0.08, 0.12, 0xe2e8f0); // tip
         });
       }
+      const pistolGroup = new THREE.Group();
+      pistolGroup.position.set(0, -0.22, 0.24);
+      addMicroVox(pistolGroup, 0, -0.06, 0.02, 0.08, 0.16, 0.10, 0x451a03); // grip
+      addMicroVox(pistolGroup, 0, 0.04, 0.16, 0.09, 0.09, 0.34, 0x334155); // frame
+      addMicroVox(pistolGroup, 0, 0.09, 0.18, 0.08, 0.06, 0.36, 0x94a3b8); // slide
+      addMicroVox(pistolGroup, 0, 0.07, 0.37, 0.06, 0.06, 0.05, 0xfef08a); // muzzle
+      pistolGroup.visible = false;
+      armR.add(pistolGroup);
+
       bodyPivot.add(armL, armR);
 
       // --- 4. STEPPED MULTI-VOXEL BOOTS ---
@@ -4178,7 +4311,7 @@
 
       const rigObj = {
         root, bodyPivot, headGroup, armL, armR, legL, legR, shadow, uiGroup, hpFill,
-        spinAura,
+        spinAura, pistolGroup,
         backBowGroup: typeof backBowGroup !== "undefined" ? backBowGroup : null,
         handBowGroup: typeof handBowGroup !== "undefined" ? handBowGroup : null,
         bowArrow: typeof bowArrow !== "undefined" ? bowArrow : null
@@ -5097,6 +5230,104 @@
           vz: (Math.random() - 0.5) * 9.5,
           life: 0.34,
           maxLife: 0.34
+        });
+      }
+    }
+
+    let _plusOneScoreTex = null;
+    function getPlusOneScoreTexture() {
+      if (_plusOneScoreTex) return _plusOneScoreTex;
+      const cv = document.createElement("canvas");
+      cv.width = 256;
+      cv.height = 84;
+      const ctx = cv.getContext("2d");
+      ctx.font = "900 44px 'Noto Sans TC', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "rgba(15,23,42,0.92)";
+      ctx.strokeText("+1積分", 128, 42);
+      const grad = ctx.createLinearGradient(0, 14, 0, 70);
+      grad.addColorStop(0, "#fef08a");
+      grad.addColorStop(1, "#f59e0b");
+      ctx.fillStyle = grad;
+      ctx.fillText("+1積分", 128, 42);
+      _plusOneScoreTex = new THREE.CanvasTexture(cv);
+      return _plusOneScoreTex;
+    }
+
+    function spawnFloatingScoreText(x, y, z) {
+      if (!scene) return;
+      if (!worldState.floatingScoreTexts) worldState.floatingScoreTexts = [];
+      const mat = new THREE.SpriteMaterial({
+        map: getPlusOneScoreTexture(),
+        transparent: true,
+        opacity: 1,
+        depthWrite: false
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.set(x, y, z);
+      sprite.scale.set(1.55, 0.52, 1);
+      scene.add(sprite);
+      worldState.floatingScoreTexts.push({ sprite, life: 0.9, maxLife: 0.9 });
+    }
+
+    function createLobbyPoopMesh() {
+      const grp = new THREE.Group();
+      const darkBrown = new THREE.MeshLambertMaterial({ color: 0x5c2d0c });
+      const midBrown = new THREE.MeshLambertMaterial({ color: 0x78350f });
+      const lightBrown = new THREE.MeshLambertMaterial({ color: 0x92400e });
+      const tier1 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.62), darkBrown);
+      tier1.position.y = 0.11;
+      const tier2 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.20, 0.44), midBrown);
+      tier2.position.y = 0.31;
+      const tier3 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.26), lightBrown);
+      tier3.position.y = 0.49;
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.14, 0.13), midBrown);
+      tip.position.set(0.03, 0.63, 0);
+      grp.add(tier1, tier2, tier3, tip);
+      return grp;
+    }
+
+    function spawnLobbyPoop(x, y, z) {
+      if (!scene) return;
+      if (!worldState.lobbyPoops) worldState.lobbyPoops = [];
+      if (worldState.lobbyPoops.length >= 40) {
+        const oldest = worldState.lobbyPoops.shift();
+        if (oldest) scene.remove(oldest.mesh);
+      }
+      const mesh = createLobbyPoopMesh();
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = Math.random() * Math.PI * 2;
+      mesh.scale.setScalar(0.1);
+      scene.add(mesh);
+      worldState.lobbyPoops.push({ mesh, life: 18.0, popTime: 0 });
+    }
+
+    const FIREWORK_COLORS = [0xfef08a, 0x38bdf8, 0xf472b6, 0x4ade80, 0xf97316, 0xa855f7, 0xf87171];
+    function spawnFireworkBurst(x, y, z, count = 18) {
+      const cap = 96;
+      if (worldState.sparks.length >= cap) return;
+      const baseColor = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
+      const altColor = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
+      for (let i = 0; i < count; i++) {
+        const size = 0.13 + Math.random() * 0.14;
+        const col = i % 3 === 0 ? 0xffffff : (i % 2 === 0 ? baseColor : altColor);
+        const sp = new THREE.Mesh(SHARED_UNIT_BOX_GEO, getSharedSparkMat(col));
+        sp.scale.setScalar(size);
+        sp.position.set(x, y, z);
+        scene.add(sp);
+        const theta = Math.random() * Math.PI * 2;
+        const phi = (Math.random() - 0.15) * Math.PI * 0.7;
+        const spd = 4.5 + Math.random() * 7.5;
+        worldState.sparks.push({
+          mesh: sp,
+          baseScale: size,
+          vx: Math.cos(theta) * Math.cos(phi) * spd,
+          vy: 3.2 + Math.sin(phi) * spd + Math.random() * 3.5,
+          vz: Math.sin(theta) * Math.cos(phi) * spd,
+          life: 0.58,
+          maxLife: 0.58
         });
       }
     }
@@ -8007,6 +8238,16 @@
 
       document.getElementById("lobby-view").classList.add("hidden");
       document.getElementById("multiplayer-modal").classList.add("hidden");
+      if (state.lobbyActionActive || state.lobbyPistolActive) {
+        state.lobbyActionActive = false;
+        state.lobbyPistolActive = false;
+        if (typeof window._updateLobbyPistolBtn === "function") window._updateLobbyPistolBtn();
+        syncUserProfile();
+      }
+      if (worldState.lobbyPoops && worldState.lobbyPoops.length) {
+        worldState.lobbyPoops.forEach(lp => scene.remove(lp.mesh));
+        worldState.lobbyPoops = [];
+      }
       if (typeof closeCombatSettingsModal === "function") closeCombatSettingsModal(); else document.getElementById("combat-settings-modal").classList.add("hidden");
       document.getElementById("room-lobby-modal").classList.add("hidden");
       document.getElementById("game-view").classList.remove("hidden");
@@ -8016,6 +8257,16 @@
       Object.values(worldState.lobbyAvatars).forEach(la => scene.remove(la.rig.root));
       worldState.lobbyAvatars = {};
 
+      if (state.lobbyActionActive || state.lobbyPistolActive) {
+        state.lobbyActionActive = false;
+        state.lobbyPistolActive = false;
+        if (typeof window._updateLobbyPistolBtn === "function") window._updateLobbyPistolBtn();
+        syncUserProfile();
+      }
+      if (worldState.lobbyPoops && worldState.lobbyPoops.length) {
+        worldState.lobbyPoops.forEach(lp => scene.remove(lp.mesh));
+        worldState.lobbyPoops = [];
+      }
       clearCombatEntities();
 
       state.isSpectating = true;
@@ -9556,8 +9807,77 @@
           if (playerRig.backBowGroup) playerRig.backBowGroup.visible = true;
           if (playerRig.handBowGroup) playerRig.handBowGroup.visible = false;
           if (playerRig.spinAura) playerRig.spinAura.visible = false;
+          if (playerRig.pistolGroup) playerRig.pistolGroup.visible = (!state.inGame && state.lobbyPistolActive);
 
-          if (p.skillAnimTime > 0) {
+          if (!state.inGame && state.lobbyActionActive) {
+            worldState._pistolScoreAccum = (worldState._pistolScoreAccum || 0) + dt;
+            worldState._pistolSyncAccum = (worldState._pistolSyncAccum || 0) + dt;
+
+            if (worldState._pistolScoreAccum >= 1.0) {
+              const pts = Math.floor(worldState._pistolScoreAccum);
+              worldState._pistolScoreAccum -= pts;
+              state.totalScore += pts;
+              if (typeof updateProfileUI === "function") updateProfileUI();
+              spawnFloatingScoreText(p.x, p.y + 2.25, p.z);
+            }
+            if (worldState._pistolSyncAccum >= 5.0) {
+              worldState._pistolSyncAccum = 0;
+              syncUserProfile();
+            }
+
+            if (state.lobbyActionMode === "pistol") {
+              worldState._pistolShotAccum = (worldState._pistolShotAccum || 0) + dt;
+              worldState._pistolRecoil = Math.max(0, (worldState._pistolRecoil || 0) - dt * 6.5);
+              if (worldState._pistolShotAccum >= 0.28) {
+                worldState._pistolShotAccum = 0;
+                worldState._pistolRecoil = 1.0;
+                const fx = p.x + Math.sin(p.facing) * 0.95;
+                const fy = p.y + 1.35;
+                const fz = p.z + Math.cos(p.facing) * 0.95;
+                spawnFireworkBurst(fx, fy, fz, 18);
+              }
+              const rec = worldState._pistolRecoil || 0;
+              playerRig.armR.rotation.x = -1.48 - rec * 0.42;
+              playerRig.armR.position.z = -rec * 0.14;
+              playerRig.armL.rotation.x = -0.35;
+              if (isMoving) {
+                p.animTime += dt * 13;
+                const swing = Math.sin(p.animTime) * 0.75;
+                playerRig.legL.rotation.x = swing;
+                playerRig.legR.rotation.x = -swing;
+                playerRig.bodyPivot.position.y = Math.abs(Math.sin(p.animTime)) * 0.12;
+              } else {
+                playerRig.legL.rotation.x = 0;
+                playerRig.legR.rotation.x = 0;
+                playerRig.bodyPivot.position.y = rec * 0.04;
+              }
+            } else {
+              // Poop mode: drop 3D poop models as player moves
+              const lastPoop = worldState._lastPoopPos;
+              const distMoved = lastPoop ? Math.hypot(p.x - lastPoop.x, p.z - lastPoop.z) : 999;
+              if (distMoved >= 1.1) {
+                const gy = getTerrainHeight(p.x, p.z);
+                spawnLobbyPoop(p.x - Math.sin(p.facing) * 0.35, gy + 0.02, p.z - Math.cos(p.facing) * 0.35);
+                worldState._lastPoopPos = { x: p.x, z: p.z };
+              }
+              if (isMoving) {
+                p.animTime += dt * 13;
+                const swing = Math.sin(p.animTime) * 0.75;
+                playerRig.legL.rotation.x = swing;
+                playerRig.legR.rotation.x = -swing;
+                playerRig.armL.rotation.x = -swing * 0.85;
+                playerRig.armR.rotation.x = swing * 0.85;
+                playerRig.bodyPivot.position.y = Math.abs(Math.sin(p.animTime)) * 0.12;
+              } else {
+                p.animTime += dt * 4;
+                playerRig.legL.rotation.x = -0.22;
+                playerRig.legR.rotation.x = -0.22;
+                playerRig.armL.rotation.x = -0.35;
+                playerRig.armR.rotation.x = -0.35;
+                playerRig.bodyPivot.position.y = -0.08 + Math.abs(Math.sin(p.animTime)) * 0.04;
+              }
+            }
+          } else if (p.skillAnimTime > 0) {
             p.skillAnimTime = Math.max(0, p.skillAnimTime - dt);
             const prog = 1 - p.skillAnimTime / 0.55;
             playerRig.bodyPivot.rotation.x = 0;
@@ -9657,7 +9977,9 @@
             isMoving,
             grounded: p.grounded,
             hp: Math.round(p.hp),
-            maxHp: p.maxHp
+            maxHp: p.maxHp,
+            actionActive: Boolean(state.lobbyActionActive),
+            actionMode: state.lobbyActionMode || "pistol"
           }).catch(() => {});
         }
       }
@@ -9841,28 +10163,114 @@
           r.position.z += (la.targetZ - r.position.z) * 0.25;
           la.rig.bodyPivot.rotation.y = la.facing;
           la.rig.uiGroup.lookAt(camera.position);
+          la.rig.armR.position.z = 0;
+          if (la.rig.pistolGroup) {
+            la.rig.pistolGroup.visible = Boolean(la.actionActive && la.actionMode === "pistol");
+          }
           const laMoving = la.isMoving && (now - (la.lastMoveAt || 0) < 450);
-          if (!la.grounded) {
-            la.rig.legL.rotation.x = -0.55;
-            la.rig.legR.rotation.x = 0.55;
-            la.rig.armL.rotation.x = -0.8;
-            la.rig.armR.rotation.x = -0.8;
-          } else if (laMoving) {
-            la.animTime += dt * 13;
-            const swing = Math.sin(la.animTime) * 0.75;
-            la.rig.legL.rotation.x = swing;
-            la.rig.legR.rotation.x = -swing;
-            la.rig.armL.rotation.x = -swing * 0.85;
-            la.rig.armR.rotation.x = swing * 0.85;
-            la.rig.bodyPivot.position.y = Math.abs(Math.sin(la.animTime)) * 0.12;
+          if (la.actionActive) {
+            if (la.actionMode === "pistol") {
+              la._pistolShotAccum = (la._pistolShotAccum || 0) + dt;
+              la._pistolRecoil = Math.max(0, (la._pistolRecoil || 0) - dt * 6.5);
+              if (la._pistolShotAccum >= 0.28) {
+                la._pistolShotAccum = 0;
+                la._pistolRecoil = 1.0;
+                const fx = r.position.x + Math.sin(la.facing) * 0.95;
+                const fy = r.position.y + 1.35;
+                const fz = r.position.z + Math.cos(la.facing) * 0.95;
+                spawnFireworkBurst(fx, fy, fz, 16);
+              }
+              const rec = la._pistolRecoil || 0;
+              la.rig.armR.rotation.x = -1.48 - rec * 0.42;
+              la.rig.armR.position.z = -rec * 0.14;
+              la.rig.armL.rotation.x = -0.35;
+              if (laMoving) {
+                la.animTime += dt * 13;
+                const swing = Math.sin(la.animTime) * 0.75;
+                la.rig.legL.rotation.x = swing;
+                la.rig.legR.rotation.x = -swing;
+                la.rig.bodyPivot.position.y = Math.abs(Math.sin(la.animTime)) * 0.12;
+              } else {
+                la.rig.legL.rotation.x = 0;
+                la.rig.legR.rotation.x = 0;
+                la.rig.bodyPivot.position.y = rec * 0.04;
+              }
+            } else {
+              const lastP = la._lastPoopPos;
+              const distMoved = lastP ? Math.hypot(r.position.x - lastP.x, r.position.z - lastP.z) : 999;
+              if (distMoved >= 1.1) {
+                const gy = getTerrainHeight(r.position.x, r.position.z);
+                spawnLobbyPoop(r.position.x - Math.sin(la.facing) * 0.35, gy + 0.02, r.position.z - Math.cos(la.facing) * 0.35);
+                la._lastPoopPos = { x: r.position.x, z: r.position.z };
+              }
+              if (laMoving) {
+                la.animTime += dt * 13;
+                const swing = Math.sin(la.animTime) * 0.75;
+                la.rig.legL.rotation.x = swing;
+                la.rig.legR.rotation.x = -swing;
+                la.rig.armL.rotation.x = -swing * 0.85;
+                la.rig.armR.rotation.x = swing * 0.85;
+                la.rig.bodyPivot.position.y = Math.abs(Math.sin(la.animTime)) * 0.12;
+              } else {
+                la.animTime += dt * 4;
+                la.rig.legL.rotation.x = -0.22;
+                la.rig.legR.rotation.x = -0.22;
+                la.rig.armL.rotation.x = -0.35;
+                la.rig.armR.rotation.x = -0.35;
+                la.rig.bodyPivot.position.y = -0.08 + Math.abs(Math.sin(la.animTime)) * 0.04;
+              }
+            }
           } else {
-            la.rig.legL.rotation.x = 0;
-            la.rig.legR.rotation.x = 0;
-            la.rig.armL.rotation.x = 0;
-            la.rig.armR.rotation.x = 0;
-            la.rig.bodyPivot.position.y = 0;
+            la._lastPoopPos = null;
+            if (!la.grounded) {
+              la.rig.legL.rotation.x = -0.55;
+              la.rig.legR.rotation.x = 0.55;
+              la.rig.armL.rotation.x = -0.8;
+              la.rig.armR.rotation.x = -0.8;
+            } else if (laMoving) {
+              la.animTime += dt * 13;
+              const swing = Math.sin(la.animTime) * 0.75;
+              la.rig.legL.rotation.x = swing;
+              la.rig.legR.rotation.x = -swing;
+              la.rig.armL.rotation.x = -swing * 0.85;
+              la.rig.armR.rotation.x = swing * 0.85;
+              la.rig.bodyPivot.position.y = Math.abs(Math.sin(la.animTime)) * 0.12;
+            } else {
+              la.rig.legL.rotation.x = 0;
+              la.rig.legR.rotation.x = 0;
+              la.rig.armL.rotation.x = 0;
+              la.rig.armR.rotation.x = 0;
+              la.rig.bodyPivot.position.y = 0;
+            }
           }
         });
+      }
+
+      if (worldState.floatingScoreTexts) {
+        for (let i = worldState.floatingScoreTexts.length - 1; i >= 0; i--) {
+          const ft = worldState.floatingScoreTexts[i];
+          ft.life -= dt;
+          ft.sprite.position.y += 1.25 * dt;
+          ft.sprite.material.opacity = Math.max(0, ft.life / ft.maxLife);
+          if (ft.life <= 0) {
+            scene.remove(ft.sprite);
+            ft.sprite.material.dispose();
+            worldState.floatingScoreTexts.splice(i, 1);
+          }
+        }
+      }
+      if (worldState.lobbyPoops) {
+        for (let i = worldState.lobbyPoops.length - 1; i >= 0; i--) {
+          const lp = worldState.lobbyPoops[i];
+          lp.life -= dt;
+          lp.popTime = Math.min(1, lp.popTime + dt * 7);
+          const s = lp.life < 1.0 ? Math.max(0.05, lp.life) : (0.2 + 0.8 * lp.popTime);
+          lp.mesh.scale.setScalar(s);
+          if (lp.life <= 0) {
+            scene.remove(lp.mesh);
+            worldState.lobbyPoops.splice(i, 1);
+          }
+        }
       }
 
       for (let i = worldState.sparks.length - 1; i >= 0; i--) {
