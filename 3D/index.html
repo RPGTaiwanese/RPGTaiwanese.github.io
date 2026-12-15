@@ -369,26 +369,28 @@
           <span id="google-link-label">綁定Google</span>
         </button>
 
-        <button id="lobby-announcement-btn" class="voxel-btn relative bg-slate-800 hover:bg-slate-700 border border-cyan-400/60 text-cyan-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold">
-          📢 公告
-        </button>
+        <div class="w-full sm:w-auto flex flex-wrap items-center justify-center sm:justify-start gap-1 sm:gap-2">
+          <button id="lobby-announcement-btn" class="voxel-btn relative bg-slate-800 hover:bg-slate-700 border border-cyan-400/60 text-cyan-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap">
+            📢 公告
+          </button>
 
-        <button id="lobby-leaderboard-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-amber-400/60 text-amber-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold">
-          🏆 排行榜
-        </button>
+          <button id="lobby-leaderboard-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-amber-400/60 text-amber-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap">
+            🏆 排行榜
+          </button>
 
-        <button id="toggle-lobby-panels-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-cyan-500/50 text-cyan-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold">
-          ⚔️ 戰鬥
-        </button>
+          <button id="toggle-lobby-panels-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-cyan-500/50 text-cyan-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap">
+            ⚔️ 戰鬥
+          </button>
 
-        <button id="lobby-quest-btn" class="voxel-btn relative bg-slate-800 hover:bg-slate-700 border border-amber-500/60 text-amber-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold">
-          📜 任務
-          <span id="lobby-quest-dot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-rose-500 border border-white animate-ping"></span>
-        </button>
+          <button id="lobby-quest-btn" class="voxel-btn relative bg-slate-800 hover:bg-slate-700 border border-amber-500/60 text-amber-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap">
+            📜 任務
+            <span id="lobby-quest-dot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-rose-500 border border-white animate-ping"></span>
+          </button>
 
-        <button id="lobby-chat-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-emerald-400/60 text-emerald-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold">
-          💬 聊天室
-        </button>
+          <button id="lobby-chat-btn" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-emerald-400/60 text-emerald-300 px-2 py-1 sm:px-3 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap">
+            💬 聊天室
+          </button>
+        </div>
 
       </div>
 
@@ -2283,6 +2285,9 @@
       const chatHeaderEl = document.getElementById("chat-panel-header");
       const openChatBtn = document.getElementById("lobby-chat-btn");
       const closeChatBtn = document.getElementById("close-chat-btn");
+      if (window.innerWidth < 768 && chatPanelEl) {
+        chatPanelEl.classList.add("hidden");
+      }
       let chatDrag = { active: false, moved: false, startX: 0, startY: 0, origLeft: 0, origTop: 0, origWidth: 0, origHeight: 0 };
       if (openChatBtn && chatPanelEl) {
         openChatBtn.addEventListener("click", () => {
