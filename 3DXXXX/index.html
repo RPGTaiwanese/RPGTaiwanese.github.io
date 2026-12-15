@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>線上NPC 編輯器｜場外倖存者</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      background: radial-gradient(circle at top, #1e1b4b 0%, #090d16 65%);
+      color: #f8fafc;
+    }
+    .voxel-card {
+      background: rgba(15, 23, 42, 0.92);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    }
+    .voxel-btn {
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .voxel-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP HEADER -->
+  <header class="border-b border-slate-800/90 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-pink-500/20 border border-pink-400/60 flex items-center justify-center text-2xl">🧑‍🎨</div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black text-pink-300 tracking-wide">場外倖存者｜線上NPC 獨立編輯器</h1>
+          <p class="text-xs text-slate-400">3D 紙娃娃捏臉・圖片對話・NPC 自開關多輪劇情・任務串接・大廳座標定位</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div id="auth-status-badge" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300">
+          ⏳ 連線中...
+        </div>
+        <button id="google-login-btn" type="button" class="voxel-btn flex items-center gap-2 bg-white hover:bg-slate-100 text-slate-900 text-xs sm:text-sm font-black px-3.5 py-2 rounded-xl shadow">
+          <span>🔑</span>
+          <span id="google-login-label">Google 登入（管理員驗證）</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 flex-1 flex flex-col gap-3">
+
+    <!-- NPC Selector & Actions Bar -->
+    <section class="voxel-card rounded-2xl border border-slate-800 p-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-black text-slate-300">選擇線上NPC：</span>
+        <select id="npc-select" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold text-white focus:border-pink-400 focus:outline-none min-w-[200px]"></select>
+        <button id="npc-new-btn" type="button" class="voxel-btn bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black px-3.5 py-2 rounded-xl">＋ 新增線上NPC</button>
+        <button id="npc-test-btn" type="button" class="voxel-btn bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black px-3.5 py-2 rounded-xl">💬 試玩目前對話</button>
+        <button id="npc-reset-round-btn" type="button" class="voxel-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 text-xs font-bold px-3 py-2 rounded-xl">🔄 重置試玩進度</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="npc-delete-btn" type="button" class="voxel-btn bg-rose-700/85 hover:bg-rose-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl">🗑️ 刪除NPC</button>
+        <button id="npc-save-btn" type="button" class="voxel-btn bg-gradient-to-r from-pink-500 via-amber-400 to-cyan-400 hover:brightness-110 text-slate-950 text-xs sm:text-sm font-black px-5 py-2 rounded-xl shadow-lg">💾 儲存並同步至 Realtime Database</button>
+      </div>
+    </section>
+
+    <!-- 2-Column Editor -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
+
+      <!-- Left: 3D Paper-Doll Preview + Lobby 2D Position Map -->
+      <section class="lg:col-span-5 flex flex-col gap-3">
+        <div class="voxel-card rounded-2xl border border-pink-400/40 p-3.5 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-pink-300">🧸 即時 3D 紙娃娃預覽（可拖曳旋轉）</span>
+            <span id="npc-id-badge" class="text-[11px] font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800"></span>
+          </div>
+          <div class="relative rounded-2xl overflow-hidden border border-slate-700/80 bg-slate-950 h-64">
+            <canvas id="preview-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">NPC 名稱（大廳將顯示為 [線上NPC] 名稱）</label>
+            <input id="npc-name-input" type="text" maxlength="20" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:border-pink-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Coordinate Map & Sliders -->
+        <div class="voxel-card rounded-2xl border border-sky-400/40 p-3.5 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-sky-300">📍 自由移動大廳座標（點擊或拖曳地圖）</span>
+            <span class="text-[11px] text-slate-400">範圍 X / Z：-35 ~ +35</span>
+          </div>
+          <div class="relative rounded-xl overflow-hidden border border-slate-700 bg-slate-950 flex justify-center">
+            <canvas id="map-canvas" width="320" height="220" class="w-full max-w-[340px] h-48 cursor-crosshair"></canvas>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <div>
+              <label class="text-[11px] text-slate-400">X 座標</label>
+              <input id="npc-x-input" type="number" step="0.5" min="-45" max="45" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-400">Z 座標</label>
+              <input id="npc-z-input" type="number" step="0.5" min="-45" max="45" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-400">朝向 (弧度)</label>
+              <input id="npc-facing-input" type="number" step="0.1" min="-3.14" max="3.14" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white font-mono" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Paper-Doll Appearance + Multi-Round Dialogue & Quest -->
+      <section class="lg:col-span-7 flex flex-col gap-3">
+        <!-- Paper-Doll Panel -->
+        <div class="voxel-card rounded-2xl border border-slate-800 p-4 space-y-3 text-xs">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h2 class="text-sm font-black text-pink-300">🎨 簡易紙娃娃系統（外觀部位與配色）</h2>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">髮型</label>
+              <select id="doll-hair-style" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-bold">
+                <option value="short">俐落短髮</option>
+                <option value="long">飄逸長髮</option>
+                <option value="twintail">可愛雙馬尾</option>
+                <option value="bob">妹妹頭</option>
+                <option value="spiky">熱血刺蝟頭</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">耳朵造型</label>
+              <select id="doll-ear-style" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-bold">
+                <option value="human">一般人耳</option>
+                <option value="elf">精靈尖耳</option>
+                <option value="cat">可愛貓耳</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">頭飾 / 帽子</label>
+              <select id="doll-hat-style" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-bold">
+                <option value="none">無頭飾</option>
+                <option value="halo">天使光環</option>
+                <option value="crown">小皇冠</option>
+                <option value="wizard">法師尖帽</option>
+                <option value="headband">忍者頭帶</option>
+                <option value="horns">小龍角</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">手持物件</label>
+              <select id="doll-hand-item" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-bold">
+                <option value="none">空手</option>
+                <option value="staff">魔法法杖</option>
+                <option value="sword">勇者大劍</option>
+                <option value="bow">精靈長弓</option>
+                <option value="sign">手舉小看板</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">背後飾品</label>
+              <select id="doll-back-item" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-bold">
+                <option value="none">無</option>
+                <option value="wings">小翅膀</option>
+                <option value="cape">英雄披風</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">體型縮放 (<span id="doll-scale-val">1.00</span>x)</label>
+              <input id="doll-scale" type="range" min="0.8" max="1.6" step="0.05" value="1.0" class="w-full accent-pink-400 mt-2" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1">
+            <label class="flex flex-col gap-1 text-slate-300 font-bold">膚色<input id="doll-skin-color" type="color" value="#fcd5b5" class="w-full h-9 rounded-xl bg-slate-950 border border-slate-700 cursor-pointer" /></label>
+            <label class="flex flex-col gap-1 text-slate-300 font-bold">髮色<input id="doll-hair-color" type="color" value="#38bdf8" class="w-full h-9 rounded-xl bg-slate-950 border border-slate-700 cursor-pointer" /></label>
+            <label class="flex flex-col gap-1 text-slate-300 font-bold">瞳色<input id="doll-eye-color" type="color" value="#06b6d4" class="w-full h-9 rounded-xl bg-slate-950 border border-slate-700 cursor-pointer" /></label>
+            <label class="flex flex-col gap-1 text-slate-300 font-bold">上衣<input id="doll-tunic-color" type="color" value="#ec4899" class="w-full h-9 rounded-xl bg-slate-950 border border-slate-700 cursor-pointer" /></label>
+            <label class="flex flex-col gap-1 text-slate-300 font-bold">褲裙<input id="doll-pants-color" type="color" value="#334155" class="w-full h-9 rounded-xl bg-slate-950 border border-slate-700 cursor-pointer" /></label>
+          </div>
+        </div>
+
+        <!-- Dialogue, Image URL, Self-Switch & Quest Panel -->
+        <div class="voxel-card rounded-2xl border border-slate-800 p-4 space-y-3 text-xs flex-1">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+            <h2 class="text-sm font-black text-cyan-300">💬 多輪對話、圖片網址、NPC 自開關與任務設定</h2>
+            <div class="flex gap-1.5">
+              <button id="round-add-btn" type="button" class="voxel-btn bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black px-2.5 py-1 rounded-lg">＋ 新增下一輪對話</button>
+              <button id="round-del-btn" type="button" class="voxel-btn bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">刪除本輪</button>
+            </div>
+          </div>
+
+          <div id="rounds-tabs" class="flex flex-wrap gap-1.5"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+            <div class="sm:col-span-2 space-y-2.5">
+              <div>
+                <label class="block text-slate-300 font-bold mb-1">本輪人物圖片網址（貼上 URL）</label>
+                <input id="round-img-url" type="url" placeholder="https://..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-slate-300 font-bold mb-1">說話者名稱（選填，預設為 NPC 名稱）</label>
+                <input id="round-speaker" type="text" maxlength="24" placeholder="例如：場外看板娘" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:border-cyan-400 focus:outline-none" />
+              </div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-2 flex flex-col items-center justify-center h-32">
+              <img id="round-img-preview" src="" alt="立繪預覽" referrerpolicy="no-referrer" class="hidden max-h-28 object-contain rounded" />
+              <span id="round-img-empty" class="text-[11px] text-slate-500 text-center">貼上圖片網址後<br/>此處會顯示預覽</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-slate-300 font-bold mb-1">對話文字內容（每換一行代表點擊下一句）</label>
+            <textarea id="round-lines" rows="4" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white leading-relaxed focus:border-cyan-400 focus:outline-none"></textarea>
+          </div>
+
+          <div class="bg-amber-950/25 border border-amber-400/35 rounded-xl p-3 space-y-2.5">
+            <div class="font-black text-amber-300">📜 本輪對話結束後：任務連動 & NPC 自開關</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-slate-300 font-bold mb-1">任務動作</label>
+                <select id="round-quest-action" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-bold">
+                  <option value="none">無任務動作</option>
+                  <option value="unlock">接取任務（解鎖任務）</option>
+                  <option value="complete">完成任務（發放積分獎勵）</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-bold mb-1">選擇目標任務（自動讀取 RTDB quests）</label>
+                <select id="round-quest-id" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-bold"></select>
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-cyan-200 font-bold cursor-pointer pt-0.5">
+              <input id="round-auto-advance" type="checkbox" class="accent-cyan-400 w-4 h-4" checked />
+              <span>對話結束後自動打開「NPC 自開關」，下次對話切換至下一輪新內容</span>
+            </label>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- DIALOGUE TEST SIMULATOR OVERLAY -->
+  <div id="test-dialogue-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm pointer-events-auto">
+    <img id="test-dialogue-img" src="" alt="" referrerpolicy="no-referrer" class="hidden fixed -left-2 bottom-0 max-h-[76vh] max-w-[80vw] sm:max-w-[44vw] object-contain pointer-events-none select-none z-10 drop-shadow-2xl" />
+    <div id="test-dialogue-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 w-[92vw] max-w-2xl z-20 voxel-card rounded-2xl p-4 sm:p-5 border-2 border-cyan-400 cursor-pointer select-none">
+      <div class="flex items-center justify-between mb-2">
+        <span id="test-dialogue-speaker" class="px-3 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 font-black text-sm"></span>
+        <button id="test-dialogue-close" type="button" class="voxel-btn w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-white font-black text-xs">✕</button>
+      </div>
+      <div id="test-dialogue-text" class="text-base sm:text-lg font-bold text-white leading-relaxed min-h-[3rem]"></div>
+      <div class="flex justify-end mt-2">
+        <span id="test-dialogue-hint" class="text-xs font-bold text-cyan-300 animate-pulse"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast-box" class="fixed top-16 right-4 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCDRIrvNX4_SrSSoe6uEkkcVcfU2RT-FvE",
+      authDomain: "outside-the-venue-card.firebaseapp.com",
+      databaseURL: "https://outside-the-venue-card-default-rtdb.firebaseio.com",
+      projectId: "outside-the-venue-card",
+      storageBucket: "outside-the-venue-card.firebasestorage.app",
+      messagingSenderId: "1099496771710",
+      appId: "1:1099496771710:web:0229c7094f5be34085082f",
+      measurementId: "G-3RDYEJYXR6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    let onlineNpcsMap = {};
+    let questDefs = {};
+    let draft = null;
+    let roundIdx = 0;
+    let testState = { open: false, steps: [], idx: 0, round: null, rIdx: 0 };
+
+    function showToast(msg, type = "info") {
+      const box = document.getElementById("toast-box");
+      const el = document.createElement("div");
+      const cls = type === "success"
+        ? "bg-emerald-950/95 border-emerald-400 text-emerald-100"
+        : type === "error"
+          ? "bg-rose-950/95 border-rose-400 text-rose-100"
+          : "bg-slate-900/95 border-cyan-400 text-cyan-100";
+      el.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold shadow-xl ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    // Auth
+    onAuthStateChanged(auth, (user) => {
+      const badge = document.getElementById("auth-status-badge");
+      const label = document.getElementById("google-login-label");
+      if (user && !user.isAnonymous) {
+        badge.textContent = `✅ 已登入：${user.email || user.displayName}`;
+        badge.className = "px-3 py-1.5 rounded-xl bg-emerald-950/70 border border-emerald-500/60 text-xs font-bold text-emerald-200";
+        label.textContent = "切換 Google 帳號";
+      } else {
+        badge.textContent = "⚠️ 尚未登入 Google（僅能讀取，無法寫入 RTDB）";
+        badge.className = "px-3 py-1.5 rounded-xl bg-amber-950/70 border border-amber-500/60 text-xs font-bold text-amber-200";
+        label.textContent = "Google 登入（管理員驗證）";
+      }
+    });
+
+    document.getElementById("google-login-btn").addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+        showToast("Google 登入成功！", "success");
+      } catch (e) {
+        showToast("登入失敗：" + (e.message || e), "error");
+      }
+    });
+
+    // 3D Paper-Doll Builder (Matches index.html voxel style)
+    function parseHex(hexStr, fallback = 0xffffff) {
+      const n = parseInt(String(hexStr || "").replace("#", "").trim(), 16);
+      return Number.isFinite(n) ? n : fallback;
+    }
+    function shadeHex(hex, mult) {
+      const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * mult)));
+      const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * mult)));
+      const b = Math.min(255, Math.max(0, Math.round((hex & 255) * mult)));
+      return (r << 16) | (g << 8) | b;
+    }
+    function addVox(parent, x, y, z, w, h, d, color) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.65, metalness: 0.08 })
+      );
+      m.position.set(x, y, z);
+      parent.add(m);
+      return m;
+    }
+
+    function buildPaperDollMesh(npcData) {
+      const app = npcData.appearance || {};
+      const root = new THREE.Group();
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      const skin = parseHex(app.skinColor, 0xfcd5b5);
+      const skinShade = shadeHex(skin, 0.88);
+      const hair = parseHex(app.hairColor, 0x38bdf8);
+      const hairDark = shadeHex(hair, 0.75);
+      const hairLight = shadeHex(hair, 1.15);
+      const eyeCol = parseHex(app.eyeColor, 0x06b6d4);
+      const tunic = parseHex(app.tunicColor, 0xec4899);
+      const tunicDark = shadeHex(tunic, 0.74);
+      const pants = parseHex(app.pantsColor, 0x334155);
+
+      addVox(bodyPivot, 0, 0.78, 0, 0.74, 0.58, 0.44, tunic);
+      addVox(bodyPivot, 0, 0.55, 0, 0.78, 0.12, 0.48, 0x475569);
+      addVox(bodyPivot, 0, 0.55, 0.24, 0.18, 0.12, 0.06, 0xfacc15);
+      addVox(bodyPivot, 0, 0.42, 0, 0.76, 0.18, 0.46, tunicDark);
+
+      const head = new THREE.Group();
+      head.position.y = 1.48;
+      addVox(head, 0, 0.02, 0, 0.82, 0.74, 0.74, skin);
+      addVox(head, 0, -0.31, 0.02, 0.70, 0.12, 0.66, skinShade);
+
+      [-1, 1].forEach(side => {
+        const ex = side * 0.18;
+        addVox(head, ex, -0.04, 0.38, 0.14, 0.18, 0.04, 0xf8fafc);
+        addVox(head, ex - side * 0.02, -0.05, 0.395, 0.09, 0.15, 0.04, eyeCol);
+        addVox(head, ex - side * 0.02, -0.02, 0.405, 0.06, 0.06, 0.04, 0x0f172a);
+      });
+
+      const earStyle = app.earStyle || "human";
+      [-1, 1].forEach(side => {
+        if (earStyle === "elf") {
+          addVox(head, side * 0.48, 0.02, -0.02, 0.18, 0.11, 0.12, skin);
+          addVox(head, side * 0.58, 0.06, -0.04, 0.12, 0.08, 0.08, skinShade);
+        } else if (earStyle === "cat") {
+          addVox(head, side * 0.28, 0.50, 0.04, 0.18, 0.20, 0.14, hairDark);
+          addVox(head, side * 0.28, 0.49, 0.10, 0.10, 0.12, 0.06, 0xf9a8d4);
+        } else {
+          addVox(head, side * 0.44, -0.02, -0.02, 0.10, 0.15, 0.12, skinShade);
+        }
+      });
+
+      const hairStyle = app.hairStyle || "short";
+      addVox(head, 0, 0.38, -0.02, 0.86, 0.18, 0.82, hair);
+      addVox(head, 0, 0.06, -0.36, 0.86, 0.66, 0.18, hairDark);
+      addVox(head, -0.39, 0.14, -0.04, 0.14, 0.48, 0.70, hair);
+      addVox(head, 0.39, 0.14, -0.04, 0.14, 0.48, 0.70, hair);
+      addVox(head, -0.22, 0.22, 0.37, 0.26, 0.22, 0.12, hairLight);
+      addVox(head, 0.22, 0.22, 0.37, 0.26, 0.22, 0.12, hair);
+      if (hairStyle === "long") addVox(head, 0, -0.42, -0.38, 0.82, 0.68, 0.16, hairDark);
+      else if (hairStyle === "twintail") {
+        [-1, 1].forEach(side => {
+          addVox(head, side * 0.54, 0.12, -0.14, 0.18, 0.62, 0.20, hair);
+          addVox(head, side * 0.58, -0.26, -0.16, 0.14, 0.32, 0.16, hairLight);
+        });
+      } else if (hairStyle === "bob") {
+        addVox(head, -0.40, -0.16, 0.04, 0.14, 0.38, 0.62, hairDark);
+        addVox(head, 0.40, -0.16, 0.04, 0.14, 0.38, 0.62, hairDark);
+      } else if (hairStyle === "spiky") {
+        addVox(head, 0, 0.54, 0.04, 0.26, 0.22, 0.26, hairLight);
+        addVox(head, -0.26, 0.50, -0.04, 0.20, 0.18, 0.22, hair);
+        addVox(head, 0.26, 0.50, -0.04, 0.20, 0.18, 0.22, hair);
+      }
+
+      const hatStyle = app.hatStyle || "none";
+      if (hatStyle === "wizard") {
+        addVox(head, 0, 0.46, 0, 1.16, 0.10, 1.16, 0x581c87);
+        addVox(head, 0, 0.64, 0, 0.70, 0.28, 0.70, 0x7e22ce);
+        addVox(head, 0, 0.84, -0.04, 0.40, 0.22, 0.40, 0x6b21a8);
+      } else if (hatStyle === "crown") {
+        addVox(head, 0, 0.52, 0, 0.56, 0.14, 0.56, 0xfacc15);
+        [-0.20, 0, 0.20].forEach(cx => addVox(head, cx, 0.63, 0.22, 0.10, 0.12, 0.10, 0xfef08a));
+      } else if (hatStyle === "halo") {
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.045, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        halo.rotation.x = Math.PI / 2;
+        halo.position.y = 0.68;
+        head.add(halo);
+      } else if (hatStyle === "headband") {
+        addVox(head, 0, 0.26, 0.02, 0.88, 0.14, 0.82, 0xef4444);
+        addVox(head, 0, 0.26, 0.42, 0.34, 0.10, 0.04, 0xe2e8f0);
+      } else if (hatStyle === "horns") {
+        [-1, 1].forEach(side => {
+          addVox(head, side * 0.28, 0.52, 0.06, 0.12, 0.24, 0.12, 0xf59e0b);
+          addVox(head, side * 0.34, 0.66, 0.02, 0.08, 0.16, 0.08, 0xfef08a);
+        });
+      }
+      bodyPivot.add(head);
+
+      const armL = new THREE.Group();
+      armL.position.set(-0.50, 1.00, 0);
+      addVox(armL, 0, -0.06, 0, 0.24, 0.22, 0.26, tunic);
+      addVox(armL, 0, -0.24, 0, 0.24, 0.20, 0.24, skin);
+
+      const armR = new THREE.Group();
+      armR.position.set(0.50, 1.00, 0);
+      addVox(armR, 0, -0.06, 0, 0.24, 0.22, 0.26, tunic);
+      addVox(armR, 0, -0.24, 0, 0.24, 0.20, 0.24, skin);
+
+      const handItem = app.handItem || "none";
+      if (handItem === "sword") {
+        addVox(armR, 0, -0.24, 0.22, 0.10, 0.10, 0.24, 0x475569);
+        addVox(armR, 0, -0.24, 0.36, 0.30, 0.10, 0.08, 0xfacc15);
+        addVox(armR, 0, -0.24, 0.72, 0.14, 0.06, 0.64, 0x38bdf8);
+      } else if (handItem === "staff") {
+        addVox(armR, 0, -0.04, 0.22, 0.08, 1.35, 0.08, 0x78350f);
+        addVox(armR, 0, 0.68, 0.22, 0.22, 0.22, 0.22, 0xc084fc);
+      } else if (handItem === "bow") {
+        addVox(armR, 0, -0.20, 0.28, 0.08, 0.90, 0.14, 0xd97706);
+      } else if (handItem === "sign") {
+        addVox(armR, 0, 0.02, 0.22, 0.07, 0.90, 0.07, 0x92400e);
+        addVox(armR, 0, 0.56, 0.22, 0.74, 0.46, 0.08, 0xfef3c7);
+      }
+
+      const backItem = app.backItem || "none";
+      if (backItem === "wings") {
+        [-1, 1].forEach(side => {
+          addVox(bodyPivot, side * 0.46, 0.96, -0.32, 0.56, 0.42, 0.08, 0xf8fafc);
+          addVox(bodyPivot, side * 0.66, 0.86, -0.34, 0.30, 0.28, 0.08, 0xbae6fd);
+        });
+      } else if (backItem === "cape") {
+        addVox(bodyPivot, 0, 0.70, -0.28, 0.76, 0.88, 0.08, 0xdc2626);
+      }
+
+      const legL = new THREE.Group();
+      legL.position.set(-0.20, 0.34, 0);
+      addVox(legL, 0, -0.14, 0, 0.24, 0.26, 0.26, pants);
+      addVox(legL, 0, -0.29, 0.02, 0.26, 0.10, 0.30, 0x1e293b);
+
+      const legR = new THREE.Group();
+      legR.position.set(0.20, 0.34, 0);
+      addVox(legR, 0, -0.14, 0, 0.24, 0.26, 0.26, pants);
+      addVox(legR, 0, -0.29, 0.02, 0.26, 0.10, 0.30, 0x1e293b);
+
+      bodyPivot.add(armL, armR, legL, legR);
+      bodyPivot.scale.setScalar(Math.max(0.8, Math.min(1.6, Number(app.scale) || 1.0)));
+      return { root, bodyPivot };
+    }
+
+    // 3D Preview Renderer
+    const previewCanvas = document.getElementById("preview-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas: previewCanvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(previewCanvas.clientWidth || 380, previewCanvas.clientHeight || 256, false);
+    const pScene = new THREE.Scene();
+    const pCam = new THREE.PerspectiveCamera(40, (previewCanvas.clientWidth || 380) / (previewCanvas.clientHeight || 256), 0.1, 50);
+    pCam.position.set(0, 1.35, 3.8);
+    pCam.lookAt(0, 1.05, 0);
+    pScene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const dLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    dLight.position.set(2, 4, 3);
+    pScene.add(dLight);
+    const previewGroup = new THREE.Group();
+    pScene.add(previewGroup);
+
+    let previewYaw = 0.35;
+    let draggingPreview = false, lastPx = 0;
+    previewCanvas.addEventListener("pointerdown", (e) => { draggingPreview = true; lastPx = e.clientX; });
+    window.addEventListener("pointerup", () => { draggingPreview = false; });
+    previewCanvas.addEventListener("pointermove", (e) => {
+      if (!draggingPreview) return;
+      previewYaw += (e.clientX - lastPx) * 0.015;
+      lastPx = e.clientX;
+      if (previewGroup.children[0]) previewGroup.children[0].children[0].rotation.y = previewYaw;
+    });
+    function animatePreview() {
+      renderer.render(pScene, pCam);
+      requestAnimationFrame(animatePreview);
+    }
+    animatePreview();
+
+    // 2D Lobby Map Canvas
+    const mapCanvas = document.getElementById("map-canvas");
+    const mapCtx = mapCanvas.getContext("2d");
+    const LOCAL_LANDMARKS = [
+      { name: "電腦", x: 0, z: -6, color: "#38bdf8" },
+      { name: "龍娘[本地]", x: -5.5, z: -5.5, color: "#34d399" },
+      { name: "深海[本地]", x: 5.5, z: -5.5, color: "#60a5fa" },
+      { name: "說明手把", x: -4.5, z: 3.5, color: "#a78bfa" },
+      { name: "回報牌", x: 4.5, z: 3.5, color: "#fbbf24" }
+    ];
+
+    function drawMap() {
+      const w = mapCanvas.width, h = mapCanvas.height;
+      mapCtx.clearRect(0, 0, w, h);
+      mapCtx.fillStyle = "#090d16";
+      mapCtx.fillRect(0, 0, w, h);
+      mapCtx.strokeStyle = "rgba(148,163,184,0.12)";
+      for (let g = -30; g <= 30; g += 10) {
+        const gx = ((g + 35) / 70) * w;
+        const gz = ((g + 35) / 70) * h;
+        mapCtx.beginPath(); mapCtx.moveTo(gx, 0); mapCtx.lineTo(gx, h); mapCtx.stroke();
+        mapCtx.beginPath(); mapCtx.moveTo(0, gz); mapCtx.lineTo(w, gz); mapCtx.stroke();
+      }
+      const toPx = (x, z) => [((x + 35) / 70) * w, ((z + 35) / 70) * h];
+      LOCAL_LANDMARKS.forEach(lm => {
+        const [px, py] = toPx(lm.x, lm.z);
+        mapCtx.fillStyle = lm.color;
+        mapCtx.beginPath(); mapCtx.arc(px, py, 4, 0, Math.PI * 2); mapCtx.fill();
+        mapCtx.fillStyle = "#94a3b8";
+        mapCtx.font = "10px sans-serif";
+        mapCtx.fillText(lm.name, px + 6, py + 3);
+      });
+      Object.values(onlineNpcsMap).forEach(n => {
+        if (draft && n.id === draft.id) return;
+        const [px, py] = toPx(Number(n.x) || 0, Number(n.z) || 0);
+        mapCtx.fillStyle = "#f472b6";
+        mapCtx.beginPath(); mapCtx.arc(px, py, 5, 0, Math.PI * 2); mapCtx.fill();
+      });
+      if (draft) {
+        const [px, py] = toPx(Number(draft.x) || 0, Number(draft.z) || 0);
+        mapCtx.fillStyle = "#fde047";
+        mapCtx.beginPath(); mapCtx.arc(px, py, 7, 0, Math.PI * 2); mapCtx.fill();
+        mapCtx.strokeStyle = "#ec4899";
+        mapCtx.lineWidth = 2;
+        mapCtx.stroke();
+      }
+    }
+
+    let draggingMap = false;
+    function updatePosFromMapEvent(e) {
+      if (!draft) return;
+      const rect = mapCanvas.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const nz = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      draft.x = Number((nx * 70 - 35).toFixed(1));
+      draft.z = Number((nz * 70 - 35).toFixed(1));
+      document.getElementById("npc-x-input").value = draft.x;
+      document.getElementById("npc-z-input").value = draft.z;
+      drawMap();
+    }
+    mapCanvas.addEventListener("pointerdown", (e) => { draggingMap = true; updatePosFromMapEvent(e); });
+    window.addEventListener("pointerup", () => { draggingMap = false; });
+    mapCanvas.addEventListener("pointermove", (e) => { if (draggingMap) updatePosFromMapEvent(e); });
+
+    function defaultDraft() {
+      return {
+        id: "npc_" + Date.now().toString(36),
+        name: "場外看板娘",
+        x: 6,
+        z: -4,
+        facing: 0,
+        appearance: {
+          skinColor: "#fcd5b5",
+          hairStyle: "twintail",
+          hairColor: "#38bdf8",
+          eyeColor: "#06b6d4",
+          earStyle: "cat",
+          tunicColor: "#ec4899",
+          pantsColor: "#334155",
+          hatStyle: "halo",
+          handItem: "staff",
+          backItem: "wings",
+          scale: 1.0
+        },
+        rounds: [
+          {
+            portraitUrl: "",
+            speaker: "場外看板娘",
+            lines: ["嗨！我是線上NPC～", "對話結束後我會打開自開關，開啟下一輪新對話！"],
+            questAction: "none",
+            questId: "",
+            autoAdvance: true
+          }
+        ]
+      };
+    }
+
+    function rebuildPreview() {
+      while (previewGroup.children.length > 0) previewGroup.remove(previewGroup.children[0]);
+      if (!draft) return;
+      const mesh = buildPaperDollMesh(draft);
+      mesh.bodyPivot.rotation.y = previewYaw;
+      previewGroup.add(mesh.root);
+    }
+
+    function populateQuests() {
+      const sel = document.getElementById("round-quest-id");
+      sel.innerHTML = `<option value="">-- 請選擇任務 --</option>` + Object.values(questDefs).map(q =>
+        `<option value="${q.id}">[${q.id}] ${q.title || q.id}</option>`
+      ).join("");
+    }
+
+    function renderRounds() {
+      if (!draft) return;
+      if (!Array.isArray(draft.rounds) || draft.rounds.length === 0) {
+        draft.rounds = [{ portraitUrl: "", speaker: "", lines: ["你好！"], questAction: "none", questId: "", autoAdvance: true }];
+      }
+      if (roundIdx >= draft.rounds.length) roundIdx = draft.rounds.length - 1;
+      const tabs = document.getElementById("rounds-tabs");
+      tabs.innerHTML = draft.rounds.map((_, i) =>
+        `<button type="button" data-r="${i}" class="px-3 py-1 rounded-lg text-xs font-bold border ${i === roundIdx ? "bg-cyan-500/25 border-cyan-400 text-cyan-200" : "bg-slate-900 border-slate-700 text-slate-400"}">第 ${i + 1} 輪</button>`
+      ).join("");
+      tabs.querySelectorAll("[data-r]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          saveRoundInputs();
+          roundIdx = Number(btn.dataset.r) || 0;
+          renderRounds();
+        });
+      });
+
+      const cur = draft.rounds[roundIdx];
+      document.getElementById("round-img-url").value = cur.portraitUrl || "";
+      document.getElementById("round-speaker").value = cur.speaker || "";
+      document.getElementById("round-lines").value = Array.isArray(cur.lines) ? cur.lines.join("\n") : (cur.lines || "");
+      populateQuests();
+      document.getElementById("round-quest-action").value = cur.questAction || "none";
+      document.getElementById("round-quest-id").value = cur.questId || "";
+      document.getElementById("round-auto-advance").checked = cur.autoAdvance !== false;
+      updateImgPreview(cur.portraitUrl || "");
+    }
+
+    function updateImgPreview(url) {
+      const img = document.getElementById("round-img-preview");
+      const empty = document.getElementById("round-img-empty");
+      if (url && url.trim()) {
+        img.src = url.trim();
+        img.classList.remove("hidden");
+        empty.classList.add("hidden");
+      } else {
+        img.classList.add("hidden");
+        empty.classList.remove("hidden");
+      }
+    }
+
+    function saveRoundInputs() {
+      if (!draft || !draft.rounds[roundIdx]) return;
+      const cur = draft.rounds[roundIdx];
+      cur.portraitUrl = document.getElementById("round-img-url").value.trim();
+      cur.speaker = document.getElementById("round-speaker").value.trim();
+      cur.lines = document.getElementById("round-lines").value.split("\n").map(s => s.trim()).filter(Boolean);
+      cur.questAction = document.getElementById("round-quest-action").value;
+      cur.questId = document.getElementById("round-quest-id").value;
+      cur.autoAdvance = document.getElementById("round-auto-advance").checked;
+    }
+
+    function syncForm() {
+      if (!draft) return;
+      const app = draft.appearance || {};
+      document.getElementById("npc-id-badge").textContent = draft.id;
+      document.getElementById("npc-name-input").value = draft.name || "";
+      document.getElementById("npc-x-input").value = draft.x ?? 0;
+      document.getElementById("npc-z-input").value = draft.z ?? 0;
+      document.getElementById("npc-facing-input").value = draft.facing ?? 0;
+
+      document.getElementById("doll-hair-style").value = app.hairStyle || "short";
+      document.getElementById("doll-ear-style").value = app.earStyle || "human";
+      document.getElementById("doll-hat-style").value = app.hatStyle || "none";
+      document.getElementById("doll-hand-item").value = app.handItem || "none";
+      document.getElementById("doll-back-item").value = app.backItem || "none";
+      document.getElementById("doll-scale").value = app.scale || 1.0;
+      document.getElementById("doll-scale-val").textContent = Number(app.scale || 1.0).toFixed(2);
+      document.getElementById("doll-skin-color").value = app.skinColor || "#fcd5b5";
+      document.getElementById("doll-hair-color").value = app.hairColor || "#38bdf8";
+      document.getElementById("doll-eye-color").value = app.eyeColor || "#06b6d4";
+      document.getElementById("doll-tunic-color").value = app.tunicColor || "#ec4899";
+      document.getElementById("doll-pants-color").value = app.pantsColor || "#334155";
+
+      renderRounds();
+      rebuildPreview();
+      drawMap();
+    }
+
+    function refreshSelector() {
+      const sel = document.getElementById("npc-select");
+      const list = Object.values(onlineNpcsMap);
+      sel.innerHTML = list.length
+        ? list.map(n => `<option value="${n.id}">${n.name || n.id}</option>`).join("")
+        : `<option value="">（尚無已儲存線上NPC）</option>`;
+      if (draft && onlineNpcsMap[draft.id]) sel.value = draft.id;
+    }
+
+    // Bind Inputs
+    [
+      ["npc-name-input", v => { draft.name = v; }],
+      ["npc-x-input", v => { draft.x = Number(v) || 0; drawMap(); }],
+      ["npc-z-input", v => { draft.z = Number(v) || 0; drawMap(); }],
+      ["npc-facing-input", v => { draft.facing = Number(v) || 0; }],
+      ["doll-hair-style", v => { draft.appearance.hairStyle = v; }],
+      ["doll-ear-style", v => { draft.appearance.earStyle = v; }],
+      ["doll-hat-style", v => { draft.appearance.hatStyle = v; }],
+      ["doll-hand-item", v => { draft.appearance.handItem = v; }],
+      ["doll-back-item", v => { draft.appearance.backItem = v; }],
+      ["doll-scale", v => { draft.appearance.scale = Number(v) || 1; document.getElementById("doll-scale-val").textContent = Number(v || 1).toFixed(2); }],
+      ["doll-skin-color", v => { draft.appearance.skinColor = v; }],
+      ["doll-hair-color", v => { draft.appearance.hairColor = v; }],
+      ["doll-eye-color", v => { draft.appearance.eyeColor = v; }],
+      ["doll-tunic-color", v => { draft.appearance.tunicColor = v; }],
+      ["doll-pants-color", v => { draft.appearance.pantsColor = v; }]
+    ].forEach(([id, fn]) => {
+      document.getElementById(id).addEventListener("input", (e) => {
+        if (!draft) return;
+        fn(e.target.value);
+        rebuildPreview();
+      });
+    });
+
+    document.getElementById("round-img-url").addEventListener("input", (e) => updateImgPreview(e.target.value));
+    document.getElementById("npc-select").addEventListener("change", (e) => {
+      if (onlineNpcsMap[e.target.value]) {
+        draft = JSON.parse(JSON.stringify(onlineNpcsMap[e.target.value]));
+        roundIdx = 0;
+        syncForm();
+      }
+    });
+    document.getElementById("npc-new-btn").addEventListener("click", () => {
+      draft = defaultDraft();
+      roundIdx = 0;
+      syncForm();
+      showToast("已建立新的線上NPC草稿", "info");
+    });
+    document.getElementById("round-add-btn").addEventListener("click", () => {
+      saveRoundInputs();
+      draft.rounds.push({ portraitUrl: "", speaker: draft.name || "", lines: ["下一輪的新對話！"], questAction: "none", questId: "", autoAdvance: true });
+      roundIdx = draft.rounds.length - 1;
+      renderRounds();
+    });
+    document.getElementById("round-del-btn").addEventListener("click", () => {
+      if (draft.rounds.length <= 1) return showToast("至少需保留 1 輪對話", "error");
+      draft.rounds.splice(roundIdx, 1);
+      roundIdx = Math.max(0, roundIdx - 1);
+      renderRounds();
+    });
+
+    // Dialogue Simulator
+    function renderTestStep() {
+      const step = testState.steps[testState.idx];
+      document.getElementById("test-dialogue-speaker").textContent = `[線上NPC] ${testState.round.speaker || draft.name} (第${testState.rIdx + 1}輪)`;
+      document.getElementById("test-dialogue-text").textContent = step.text || "";
+      const img = document.getElementById("test-dialogue-img");
+      if (step.img) { img.src = step.img; img.classList.remove("hidden"); } else { img.classList.add("hidden"); }
+      document.getElementById("test-dialogue-hint").textContent = testState.idx < testState.steps.length - 1
+        ? `點擊繼續 (${testState.idx + 1}/${testState.steps.length}) ▾`
+        : "點擊結束對話 ✕";
+    }
+    document.getElementById("npc-test-btn").addEventListener("click", () => {
+      saveRoundInputs();
+      const key = `editor_test_round_${draft.id}`;
+      let rIdx = Math.max(0, parseInt(localStorage.getItem(key) || "0", 10) || 0);
+      if (rIdx >= draft.rounds.length) rIdx = draft.rounds.length - 1;
+      const round = draft.rounds[rIdx];
+      const lines = round.lines && round.lines.length ? round.lines : ["（無對話文字）"];
+      testState = { open: true, steps: lines.map(t => ({ text: t, img: round.portraitUrl || "" })), idx: 0, round, rIdx };
+      renderTestStep();
+      document.getElementById("test-dialogue-overlay").classList.remove("hidden");
+    });
+    document.getElementById("test-dialogue-box").addEventListener("click", () => {
+      if (!testState.open) return;
+      if (testState.idx < testState.steps.length - 1) {
+        testState.idx += 1;
+        renderTestStep();
+      } else {
+        testState.open = false;
+        document.getElementById("test-dialogue-overlay").classList.add("hidden");
+        const r = testState.round;
+        if (r.questAction !== "none" && r.questId) {
+          showToast(`📜 模擬觸發：${r.questAction === "unlock" ? "接取任務" : "完成任務"} [${r.questId}]`, "success");
+        }
+        if (r.autoAdvance !== false && testState.rIdx + 1 < draft.rounds.length) {
+          localStorage.setItem(`editor_test_round_${draft.id}`, String(testState.rIdx + 1));
+          showToast(`✨ NPC 自開關已開啟第 ${testState.rIdx + 2} 輪新對話！`, "info");
+        }
+      }
+    });
+    document.getElementById("test-dialogue-close").addEventListener("click", (e) => {
+      e.stopPropagation();
+      testState.open = false;
+      document.getElementById("test-dialogue-overlay").classList.add("hidden");
+    });
+    document.getElementById("npc-reset-round-btn").addEventListener("click", () => {
+      localStorage.removeItem(`editor_test_round_${draft.id}`);
+      showToast("🔄 已重置試玩進度回第 1 輪", "success");
+    });
+
+    // Save & Delete RTDB
+    document.getElementById("npc-save-btn").addEventListener("click", async () => {
+      if (!draft) return;
+      saveRoundInputs();
+      draft.updatedAt = Date.now();
+      try {
+        await set(ref(db, `online_npcs/${draft.id}`), draft);
+        showToast(`💾 已成功儲存「${draft.name}」至 Realtime Database！`, "success");
+      } catch (e) {
+        showToast("❌ 儲存失敗：" + (e.message || e), "error");
+      }
+    });
+    document.getElementById("npc-delete-btn").addEventListener("click", async () => {
+      if (!draft || !confirm(`確定要刪除線上NPC「${draft.name}」嗎？`)) return;
+      try {
+        await set(ref(db, `online_npcs/${draft.id}`), null);
+        showToast("🗑️ 已從 Realtime Database 刪除", "success");
+        draft = defaultDraft();
+        roundIdx = 0;
+        syncForm();
+      } catch (e) {
+        showToast("❌ 刪除失敗：" + (e.message || e), "error");
+      }
+    });
+
+    // RTDB Listeners
+    onValue(ref(db, "quests"), (snap) => {
+      questDefs = snap.val() || {};
+      populateQuests();
+      if (draft && draft.rounds[roundIdx]) {
+        document.getElementById("round-quest-id").value = draft.rounds[roundIdx].questId || "";
+      }
+    });
+
+    onValue(ref(db, "online_npcs"), (snap) => {
+      onlineNpcsMap = snap.val() || {};
+      refreshSelector();
+      if (!draft) {
+        const list = Object.values(onlineNpcsMap);
+        draft = list.length ? JSON.parse(JSON.stringify(list[0])) : defaultDraft();
+        syncForm();
+      } else {
+        drawMap();
+      }
+    });
+
+    draft = defaultDraft();
+    syncForm();
+  </script>
+</body>
+</html>
