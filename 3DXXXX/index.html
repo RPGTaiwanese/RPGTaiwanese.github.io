@@ -265,7 +265,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
@@ -318,11 +318,25 @@
       }
     });
 
+    getRedirectResult(auth).then((res) => {
+      if (res && res.user) showToast("Google 登入成功！", "success");
+    }).catch(() => {});
+
     document.getElementById("google-login-btn").addEventListener("click", async () => {
+      const provider = new GoogleAuthProvider();
       try {
-        await signInWithPopup(auth, new GoogleAuthProvider());
+        await signInWithPopup(auth, provider);
         showToast("Google 登入成功！", "success");
       } catch (e) {
+        if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (e2) {
+            showToast("登入失敗：" + (e2.message || e2), "error");
+            return;
+          }
+        }
         showToast("登入失敗：" + (e.message || e), "error");
       }
     });
@@ -828,13 +842,30 @@
     // Save & Delete RTDB
     document.getElementById("npc-save-btn").addEventListener("click", async () => {
       if (!draft) return;
+      if (!auth.currentUser || auth.currentUser.isAnonymous) {
+        showToast("⚠️ 請先點擊右上角「Google 登入（管理員驗證）」後再儲存！", "error");
+        return;
+      }
       saveRoundInputs();
-      draft.updatedAt = Date.now();
+      const cleanId = String(draft.id || ("npc_" + Date.now().toString(36))).replace(/[.#$\[\]/\s]/g, "_");
+      const cleanName = String(draft.name || "").trim().slice(0, 24) || "線上NPC";
+      const payload = {
+        ...draft,
+        id: cleanId,
+        name: cleanName,
+        x: Number.isFinite(Number(draft.x)) ? Number(draft.x) : 0,
+        z: Number.isFinite(Number(draft.z)) ? Number(draft.z) : 0,
+        facing: Number.isFinite(Number(draft.facing)) ? Number(draft.facing) : 0,
+        updatedAt: Date.now()
+      };
+      draft = payload;
+      document.getElementById("npc-id-badge").textContent = payload.id;
+      document.getElementById("npc-name-input").value = payload.name;
       try {
-        await set(ref(db, `online_npcs/${draft.id}`), draft);
-        showToast(`💾 已成功儲存「${draft.name}」至 Realtime Database！`, "success");
+        await set(ref(db, `online_npcs/${payload.id}`), payload);
+        showToast(`💾 已成功儲存「${payload.name}」至 Realtime Database！`, "success");
       } catch (e) {
-        showToast("❌ 儲存失敗：" + (e.message || e), "error");
+        showToast("❌ 儲存失敗：" + (e.code || e.message || e), "error");
       }
     });
     document.getElementById("npc-delete-btn").addEventListener("click", async () => {
@@ -860,7 +891,11 @@
     });
 
     onValue(ref(db, "online_npcs"), (snap) => {
-      onlineNpcsMap = snap.val() || {};
+      const raw = snap.val() || {};
+      onlineNpcsMap = {};
+      Object.entries(raw).forEach(([k, v]) => {
+        if (v && typeof v === "object") onlineNpcsMap[k] = { ...v, id: v.id || k };
+      });
       refreshSelector();
       if (!draft) {
         const list = Object.values(onlineNpcsMap);
