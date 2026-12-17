@@ -2002,7 +2002,7 @@
       koKey: 'tenth_ko',
       hurtKey: 'tenth_hurt',
       cards: [
-        { name: '場符「卡等卡到天荒地老」', short: '卡等\n天荒', cost: 2, type: 'seal', color: '#ff70a6' },
+        { name: '場符「吉娃娃生氣」', short: '卡等\n天荒', cost: 2, type: 'seal', color: '#ff70a6' },
         { name: '憶符「這就是巴哈的溫度」', short: '巴哈\n溫度', cost: 2, type: 'spark', color: '#ff9e5e' },
         { name: '爆符「GP 按爆氣球連彈」', short: 'GP按爆\n氣球', cost: 1, type: 'yinyang', color: '#ff4d8d' },
         { name: '氣符「酸民退散防禦陣」', short: '酸民\n退散', cost: 1, type: 'barrier', color: '#ffa69e' },
@@ -2028,10 +2028,10 @@
       koKey: 'nanhai_ko',
       hurtKey: 'nanhai_hurt',
       cards: [
-        { name: '企符「給他一個GP」', short: '給他\nGP', cost: 2, type: 'spark', color: '#5ce1ff' },
-        { name: '鳥符「進桶七天大反省」', short: '進桶\n七天', cost: 2, type: 'timestop', color: '#78b8ff' },
+        { name: '企符「我是企鵝」', short: '給他\nGP', cost: 2, type: 'spark', color: '#5ce1ff' },
+        { name: '鳥符「這裡有誰需要企鵝的」', short: '給他抱抱\n次數', cost: 2, type: 'timestop', color: '#78b8ff' },
         { name: '帽符「聖誕老人降臨場外」', short: '聖誕\n降臨', cost: 1, type: 'meteor', color: '#ff5c5c' },
-        { name: '天符「天使鵝鵝の滑行奇襲」', short: '滑行\n奇襲', cost: 1, type: 'knifestorm', color: '#80e5ff' },
+        { name: '天符「天使鵝鵝の奇蹟」', short: '滑行\n奇蹟', cost: 1, type: 'knifestorm', color: '#80e5ff' },
       ],
     },
     goose: {
@@ -2055,7 +2055,7 @@
       hurtKey: 'goose_hurt',
       cards: [
         { name: '聖符「站規水桶重盾衝」', short: '站規\n重盾', cost: 2, type: 'spark', color: '#ffd166' },
-        { name: '槌符「BP 吃到飽流星槌」', short: 'BP吃到飽\n流星槌', cost: 2, type: 'yinyang', color: '#6ec6ff' },
+        { name: '班符「該下班了」', short: 'BP吃到飽\n流星槌', cost: 2, type: 'yinyang', color: '#6ec6ff' },
         { name: '盾符「版主刪文絕對防禦」', short: '刪文\n防禦', cost: 1, type: 'barrier', color: '#a8dadc' },
         { name: '南符「樓主好人一生平安」', short: '好人\n平安', cost: 1, type: 'doll', color: '#ffe58f' },
       ],
@@ -2063,8 +2063,8 @@
   };
   Object.assign(CHARACTERS, {
     huike: {
-      id: 'huike', name: '慧可', epithet: '紫靈貓術士',
-      desc: '扎著長馬尾、身邊飄著可愛水藍靈貓的術士，擅長紫電靈氣波與靈貓追蹤彈幕。',
+      id: 'huike', name: '慧可', epithet: '遊戲實況主',
+      desc: '扎著長馬尾、身邊飄著可愛男娘遊戲實況主，擅長股票分析與遊戲實況追蹤訂閱彈幕。',
       color: '#b57cff', accent: '#f3e8ff', maxHp: 9800, speed: 300, dashSpeed: 575, meleeDmg: 525, meleeRange: 118,
       stats: '速度★★★★ 火力★★★ 彈幕★★★★',
       idleKey: 'huike_idle', atkKey: 'huike_atk', runKey: 'huike_idle', portKey: 'huike_port', koKey: 'huike_idle', hurtKey: 'huike_idle',
@@ -2076,7 +2076,7 @@
       ],
     },
     candy: {
-      id: 'candy', name: '糖果瓦辛', epithet: '晶環幻紗舞者',
+      id: 'candy', name: '糖果瓦辛', epithet: '英雄聯盟成癮者',
       desc: '配戴透明結晶面罩與銀色光環的幻想舞者，能揮舞冰藍光緞帶與星軌彈幕。',
       color: '#6ce8ff', accent: '#eefaff', maxHp: 9500, speed: 325, dashSpeed: 615, meleeDmg: 510, meleeRange: 120,
       stats: '速度★★★★★ 火力★★★ 彈幕★★★★★',
@@ -2089,21 +2089,21 @@
       ],
     },
     ji: {
-      id: 'ji', name: '外送仔-紀之', epithet: '狐面疾風外送員',
+      id: 'ji', name: '外送仔-紀之', epithet: '嘴砲外送員',
       desc: '頭戴狐面、身披黑金長衣的疾風騎士，以高速黃金苦無與急件連擊穿梭全場。',
       color: '#ffc845', accent: '#fff6da', maxHp: 9900, speed: 335, dashSpeed: 635, meleeDmg: 555, meleeRange: 118,
       stats: '速度★★★★★ 火力★★★★ 彈幕★★★★',
       idleKey: 'ji_idle', atkKey: 'ji_atk', runKey: 'ji_idle', portKey: 'ji_port', koKey: 'ji_idle', hurtKey: 'ji_idle',
       cards: [
         { name: '狐符「外送急件必達」', short: '急件\n必達', cost: 2, type: 'doll', color: '#ffc845' },
-        { name: '風符「黃金苦無連發」', short: '黃金\n苦無', cost: 1, type: 'knifestorm', color: '#ffb703' },
+        { name: '風符「五星好評我照樣嘴」', short: '客人\n閉嘴', cost: 1, type: 'knifestorm', color: '#ffb703' },
         { name: '夜符「免運疾風閃」', short: '免運\n疾風', cost: 2, type: 'timestop', color: '#ff5252' },
         { name: '面符「五星好評結界」', short: '五星\n好評', cost: 1, type: 'barrier', color: '#ffd166' },
       ],
     },
     gn: {
-      id: 'gn', name: 'GN', epithet: '赤紅炎拳格鬥家',
-      desc: '身著紅背心與露指拳套的熱血格鬥家，擅長近距離爆發炎拳與赤焰衝擊波。',
+      id: 'gn', name: 'GN', epithet: '赤紅炎拳爸爸',
+      desc: '身著紅背心與露指拳套的老父親，擅長近距離爆發炎拳與赤焰衝擊波。',
       color: '#ff4d2e', accent: '#ffe6dc', maxHp: 10600, speed: 305, dashSpeed: 580, meleeDmg: 645, meleeRange: 122,
       stats: '速度★★★★ 火力★★★★★ 防禦★★★★',
       idleKey: 'gn_idle', atkKey: 'gn_atk', runKey: 'gn_idle', portKey: 'gn_port', koKey: 'gn_idle', hurtKey: 'gn_idle',
@@ -2115,8 +2115,8 @@
       ],
     },
     emperor: {
-      id: 'emperor', name: '皇帝', epithet: '墨鏡步槍霸主',
-      desc: '戴著墨鏡與赤金披風、手持老式步槍的霸主，以超高速彈道與貫穿金光制壓對手。',
+      id: 'emperor', name: '皇帝', epithet: '三重霸主',
+      desc: '戴著墨鏡與赤金披風、手持老式步槍的霸主，以超高速彈道與三重房子制壓對手。',
       color: '#f5b700', accent: '#fffae0', maxHp: 10500, speed: 290, dashSpeed: 550, meleeDmg: 600, meleeRange: 124,
       stats: '速度★★★ 火力★★★★★ 彈幕★★★★★',
       idleKey: 'emperor_idle', atkKey: 'emperor_atk', runKey: 'emperor_idle', portKey: 'emperor_port', koKey: 'emperor_idle', hurtKey: 'emperor_idle',
@@ -2130,20 +2130,20 @@
   });
   Object.assign(CHARACTERS, {
     naobao: {
-      id: 'naobao', name: '鬧爆', epithet: '翠綠狂暴拳王',
-      desc: '渾身翠綠肌肉的狂笑鬥士，擅長近戰震地重拳與超猛烈翡翠衝擊波。',
+      id: 'naobao', name: '鬧爆', epithet: '哥布林皇帝模式',
+      desc: '社會底層哥布林，什麼都不擅長。',
       color: '#48e66b', accent: '#eaffed', maxHp: 11200, speed: 280, dashSpeed: 540, meleeDmg: 680, meleeRange: 126,
       stats: '速度★★★ 火力★★★★★ 防禦★★★★★',
       idleKey: 'naobao_idle', atkKey: 'naobao_atk', runKey: 'naobao_idle', portKey: 'naobao_port', koKey: 'naobao_idle', hurtKey: 'naobao_idle',
       cards: [
-        { name: '鬧符「滾開！暴怒轟拳」', short: '滾開\n轟拳', cost: 2, type: 'meteor', color: '#48e66b' },
-        { name: '爆符「翠綠震地衝擊」', short: '翠綠\n震地', cost: 2, type: 'spark', color: '#2ecc71' },
-        { name: '狂符「場外鬧爆連打」', short: '鬧爆\n連打', cost: 1, type: 'yinyang', color: '#80ff9b' },
-        { name: '筋符「鋼鐵霸體咆哮」', short: '鋼鐵\n咆哮', cost: 1, type: 'barrier', color: '#a8ffbf' },
+        { name: '鬧符「說得對」', short: '鬧爆\n轟拳', cost: 2, type: 'meteor', color: '#48e66b' },
+        { name: '爆符「咖啡要磨好的才好喝」', short: '現磨\n咖啡', cost: 2, type: 'spark', color: '#2ecc71' },
+        { name: '狂符「鬧爆家暴拳王」', short: '閉嘴\n要扁才會乖', cost: 1, type: 'yinyang', color: '#80ff9b' },
+        { name: '筋符「哥布林的無鬧狂怒」', short: '無能\n狂怒', cost: 1, type: 'barrier', color: '#a8ffbf' },
       ],
     },
     fatcat: {
-      id: 'fatcat', name: '宇宙吃貨胖宅貓', epithet: '星際軟萌貓耳吃貨',
+      id: 'fatcat', name: '宇宙吃貨胖宅貓', epithet: '網誌業配黃油大師',
       desc: '揮舞 oversized 貓掌袖套的宇宙吃貨，擅長粉藍星軌貓爪斬與甜甜圈彈幕。',
       color: '#ff94c2', accent: '#fff0f7', maxHp: 9700, speed: 320, dashSpeed: 610, meleeDmg: 520, meleeRange: 118,
       stats: '速度★★★★★ 火力★★★ 彈幕★★★★★',
@@ -2156,7 +2156,7 @@
       ],
     },
     oldkid: {
-      id: 'oldkid', name: '不惑的老屁孩', epithet: '黃金犬伴紳士',
+      id: 'oldkid', name: '不惑的老屁孩', epithet: '很有錢科技業退休的人',
       desc: '冷峻金髮高領裝搭檔活力黃金犬，以紫金流光斬擊與魔犬突襲戲弄對手。',
       color: '#9b7bff', accent: '#fff4cf', maxHp: 10100, speed: 310, dashSpeed: 590, meleeDmg: 560, meleeRange: 120,
       stats: '速度★★★★ 火力★★★★ 彈幕★★★★',
@@ -2171,8 +2171,8 @@
   });
   Object.assign(CHARACTERS, {
     tobird: {
-      id: 'tobird', name: 'To鳥', epithet: '珊瑚羽翼舞伴',
-      desc: '壯碩可愛的珊瑚色愛情鳥搭檔迷你青髮舞精靈，以飛羽重拳與青炎彈幕壓制全場。',
+      id: 'tobird', name: 'To鳥', epithet: 'ㄐㄐ鳥',
+      desc: '壯碩可愛的愛情鳥搭檔迷你ㄐㄐ精靈，以飛羽重拳與ㄐㄐ彈幕壓制全場。',
       color: '#ff7d6b', accent: '#fff4ec', maxHp: 10200, speed: 305, dashSpeed: 585, meleeDmg: 560, meleeRange: 118,
       stats: '速度★★★★ 火力★★★★ 彈幕★★★★',
       idleKey: 'tobird_idle', atkKey: 'tobird_atk', runKey: 'tobird_idle', portKey: 'tobird_port', koKey: 'tobird_idle', hurtKey: 'tobird_idle',
@@ -2184,7 +2184,7 @@
       ],
     },
     zanghai: {
-      id: 'zanghai', name: '大定‧藏海', epithet: '銀髮雙寵武者',
+      id: 'zanghai', name: '大定‧藏海', epithet: '布袋戲專家',
       desc: '長銀髮武者攜帶紫史萊姆與笑臉香菇，擅長翠銀掌氣波與可愛夥伴衝擊。',
       color: '#63e6be', accent: '#eefcf7', maxHp: 10400, speed: 300, dashSpeed: 575, meleeDmg: 585, meleeRange: 120,
       stats: '速度★★★ 火力★★★★ 防禦★★★★',
@@ -2197,7 +2197,7 @@
       ],
     },
     chou: {
-      id: 'chou', name: '醜愛喝光電水', epithet: '緋衣神社泰迪',
+      id: 'chou', name: '醜愛喝光電水', epithet: '認真過好生活的努力家',
       desc: '身披緋紅和服的毛茸茸小熊，能從肉球噴射高壓青金光電水砲與落花彈幕。',
       color: '#48cae4', accent: '#fff0f2', maxHp: 10300, speed: 290, dashSpeed: 550, meleeDmg: 550, meleeRange: 116,
       stats: '速度★★★ 火力★★★★ 彈幕★★★★★',
@@ -2210,7 +2210,7 @@
       ],
     },
     xu: {
-      id: 'xu', name: '社會底層虛無', epithet: '緋雪狐尾少女',
+      id: 'xu', name: '社會底層虛無', epithet: '自稱社會底層的倉管主管階級',
       desc: '戴著聖誕帽的活力橘髮狐耳少女，以熾烈狐火弧刃與冬夜雪星雙重壓制對手。',
       color: '#ff6b35', accent: '#fff4eb', maxHp: 9600, speed: 330, dashSpeed: 625, meleeDmg: 535, meleeRange: 118,
       stats: '速度★★★★★ 火力★★★★ 彈幕★★★★',
@@ -2230,9 +2230,9 @@
       idleKey: 'kaling_idle', atkKey: 'kaling_atk', runKey: 'kaling_idle', portKey: 'kaling_port', koKey: 'kaling_idle', hurtKey: 'kaling_idle',
       cards: [
         { name: '學霸「我真的只是白癡」', short: '裝笨\n學霸', cost: 2, type: 'meteor', color: '#ff8fb8' },
-        { name: '臺符「傅鐘滿分神算」', short: '傅鐘\n滿分', cost: 2, type: 'spark', color: '#ffd166' },
-        { name: '傘符「異色瞳靈力結界」', short: '異色\n結界', cost: 1, type: 'barrier', color: '#72efdd' },
-        { name: '書符「杜鵑花季滿級砲」', short: '滿級\n連彈', cost: 1, type: 'knifestorm', color: '#74c0fc' },
+        { name: '臺符「姑姑嘎嘎死了」', short: '姑姑嘎嘎\n死了', cost: 2, type: 'spark', color: '#ffd166' },
+        { name: '傘符「楓之谷BOSS」', short: '異色\n結界', cost: 1, type: 'barrier', color: '#72efdd' },
+        { name: '書符「台大律師滿分砲」', short: '滿分\n連彈', cost: 1, type: 'knifestorm', color: '#74c0fc' },
       ],
     },
   });
